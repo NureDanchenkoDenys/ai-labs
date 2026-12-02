@@ -1,10 +1,10 @@
 # Інтелектуальна система керування списком покупок
 
-Навчальний проєкт із дисципліни «Штучний інтелект у програмній інженерії» (ЛР №1–№2).
+Навчальний проєкт із дисципліни «Штучний інтелект у програмній інженерії» (ЛР №1–№3).
 
 **Команда:** Данченко Денис; Пархоменко Олександр.
 **Базова специфікація (ЛР1):** `lab01-spec` (19.11.2026).
-**Поточний етап (ЛР2):** реалізовано локальний REST API на **Python, FastAPI, SQLite, pytest** у межах `FR-01`–`FR-08` (зрізи `A–E`, маршрути `API-01`–`API-10`) та проведено експеримент порівняння реалізації без AI та з AI.
+**Базова реалізація (ЛР2):** реалізовано локальний REST API на **Python, FastAPI, SQLite, pytest** у межах `FR-01`–`FR-08` (зрізи `A–E`, маршрути `API-01`–`API-10`) та проведено експеримент порівняння реалізації без AI та з AI.
 
 ## Мета та функціональність системи
 
@@ -171,3 +171,59 @@ python -m ruff check app tests experiments --select E4,E7,E9,F,I
 | `traceability.csv` | Зв'язки поточних FR-01–FR-04; спільно FR-09 | Зв'язки поточних FR-05–FR-08; спільно FR-09 |
 | `ai-log.md` | Підготовка контексту, постановка запитів, ведення записів | Аналіз пропозицій, перевірка рішень і зв'язків з артефактами |
 | `lab-01.md` | Мета, аналіз постановки, ключові рішення, висновки | Опис використання AI, перевірок, покриття та оформлення звіту |
+
+## ЛР3 — тестування, діагностика та виправлення дефектів
+
+Лабораторну роботу №3 виконано на базі `lab02-implemented`. Перевірену версію опубліковано під тегом `lab03-verified`.
+
+### Результати експерименту
+
+| Метрика | T0 | T1 |
+|---|---:|---:|
+| Успішні тести | 163/163 | 172/172 |
+| Покриття рядків | 95,84% | 95,84% |
+| Покриття гілок | 85,11% | 85,11% |
+| Виявлені мутації | 2/3 | 3/3 |
+| Mutation Score | 66,67% | 100% |
+
+Приріст Mutation Score становить 33,33 відсоткового пункту для трьох контрольованих мутацій.
+
+- M1 — виправлено за допомогою Codex та Skill v1 tracker-slice.
+- M2 — досліджено порушення атомарності PATCH.
+- M3 — виявлено новим тестом T1 та виправлено спотворення назви з апострофом.
+- Фінальний pytest — 172 passed.
+- Ruff — All checks passed.
+- Функціональні перевірки безпеки — 12/12 passed.
+
+### Артефакти ЛР3
+
+| Артефакт | Посилання |
+|---|---|
+| Основний звіт | [lab-03.md](docs/lab-03.md) |
+| Журнал використання AI | [ai-log.md](docs/ai-log.md) |
+| Матриця простежуваності | [traceability.csv](docs/traceability.csv) |
+| Експериментальні докази | [reports/lr3](reports/lr3/) |
+| Матриця мутацій | [mutation-matrix.csv](reports/lr3/mutation-matrix.csv) |
+| Реєстр висновків AI та Bandit | [findings-register.csv](reports/lr3/findings-register.csv) |
+| Зафіксовані залежності | [requirements-lr3-lock.txt](requirements-lr3-lock.txt) |
+
+### Відтворення перевірок ЛР3
+
+Експеримент проведено з Python 3.14.6.
+
+```powershell
+python -m pip install -r requirements-lr3-lock.txt
+python -m pytest -q
+python -m ruff check app tests --select E4,E7,E9,F,I
+python -m pytest --cov=app --cov-branch --cov-report=term-missing
+python -m bandit -r app
+```
+
+### Експериментальні гілки
+
+- [lab03/release](https://github.com/NureDanchenkoDenys/ai-labs/tree/lab03/release) — фінальна версія.
+- [lab03/m1-status](https://github.com/NureDanchenkoDenys/ai-labs/tree/lab03/m1-status) — M1 та виправлення.
+- [lab03/m2-atomicity](https://github.com/NureDanchenkoDenys/ai-labs/tree/lab03/m2-atomicity) — M2.
+- [lab03/m3-apostrophe](https://github.com/NureDanchenkoDenys/ai-labs/tree/lab03/m3-apostrophe) — M3 та виправлення.
+
+Навмисно дефектний код не інтегровано у фінальну версію. Методологічні обмеження експерименту та фактичне походження тестів наведено у звіті ЛР3.
