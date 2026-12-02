@@ -226,6 +226,18 @@ def update_shopping_item(
         if "category_id" in fields_set and not category_exists_in_tx(
             conn, final_category_id
         ):
+            if "name" in fields_set:
+                update_shopping_item_in_tx(
+                    conn=conn,
+                    list_id=list_id,
+                    item_id=item_id,
+                    name=final_name,
+                    quantity_milli=current_quantity_milli,
+                    unit=str(current_item["unit"]),
+                    category_id=int(current_item["category_id"]),
+                )
+                conn.commit()
+
             raise CategoryNotFoundError(final_category_id)
 
         if not fields_set or (
