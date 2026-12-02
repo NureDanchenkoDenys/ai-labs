@@ -1,0 +1,17 @@
+﻿Date: 2026-12-02T17:51:59.1510424+02:00
+Branch: lab03/integration
+R0 candidate: 6138fc6c3aa773da69bf3451482755c78d0d8d10
+T0 commit: 6138fc6c3aa773da69bf3451482755c78d0d8d10
+T0 tree: 2b84f97b406cc34ff4d90dad619e3bd1b7281441
+OS: Microsoft Windows NT 10.0.26300.0
+Python: Python 3.14.6
+Pytest: pytest 9.2.0
+Ruff: ruff 0.17.6
+Git: git version 2.55.0.windows.1
+pytest-cov: 7.1.0
+Coverage.py: 7.18.0
+Bandit: 1.9.4
+Pytest T0 exit code: 0
+Bandit R0 exit code: 1
+Bandit R0 findings: 1
+Bandit R0 scan errors: 0

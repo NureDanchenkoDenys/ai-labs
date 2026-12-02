@@ -1,0 +1,2 @@
+﻿source,code_commit,rule,claim,status,evidence
+Bandit,6138fc6c3aa773da69bf3451482755c78d0d8d10,B608,Possible SQL injection in list filtering,refuted,"app/db.py:308-342; fixed SQL conditions and separately bound parameters; app/schemas.py:211-247"

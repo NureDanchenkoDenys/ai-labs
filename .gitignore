@@ -26,3 +26,6 @@ database.db-shm
 .idea/
 .DS_Store
 Thumbs.db
+
+# Coverage data
+.coverage
