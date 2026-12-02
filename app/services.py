@@ -282,10 +282,7 @@ def update_shopping_item_purchase(
             raise ItemNotFoundError(list_id=list_id, item_id=item_id)
 
         current_item, _ = found
-        if (
-            current_item["is_purchased"] is True
-            or current_item["is_purchased"] is payload.is_purchased
-        ):
+        if current_item["is_purchased"] is payload.is_purchased:
             return ShoppingItemResponse.model_validate(current_item)
 
         updated = update_shopping_item_purchase_in_tx(
