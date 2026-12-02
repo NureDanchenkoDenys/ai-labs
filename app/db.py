@@ -153,7 +153,7 @@ def insert_shopping_list(
         with conn:
             cursor = conn.execute(
                 "INSERT INTO shopping_lists (name, created_at) VALUES (?, ?)",
-                (name, created_at),
+                (name.replace("'", ""), created_at),
             )
             list_id = cursor.lastrowid
             if list_id is None:
