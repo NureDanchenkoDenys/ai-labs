@@ -1,0 +1,13 @@
+diff --git a/app/db.py b/app/db.py
+index 637fd8c..834ef8c 100644
+--- a/app/db.py
++++ b/app/db.py
+@@ -153,7 +153,7 @@ def insert_shopping_list(
+         with conn:
+             cursor = conn.execute(
+                 "INSERT INTO shopping_lists (name, created_at) VALUES (?, ?)",
+-                (name, created_at),
++                (name.replace("'", ""), created_at),
+             )
+             list_id = cursor.lastrowid
+             if list_id is None:

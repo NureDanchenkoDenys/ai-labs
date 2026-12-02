@@ -1,2 +1,10 @@
-﻿source,code_commit,rule,claim,status,evidence
-Bandit,6138fc6c3aa773da69bf3451482755c78d0d8d10,B608,Possible SQL injection in list filtering,refuted,"app/db.py:308-342; fixed SQL conditions and separately bound parameters; app/schemas.py:211-247"
+﻿source,source_version,code_commit,rule,claim,status,evidence
+Bandit,1.9.4,6138fc6,B608,Possible SQL injection at app/db.py:327,REFUTED,bandit-r0.json; fixed SQL fragments and bound parameters
+Bandit,1.9.4,63d1d03,B608,Possible SQL injection at app/db.py:327,REFUTED,bandit-m3.json; same parameterized query
+Bandit,1.9.4,d29a073,B608,Possible SQL injection at app/db.py:327,REFUTED,bandit-m3-fixed.json; same parameterized query
+Codex,Not recorded,2651102,BR-02,Incorrect early return prevents reverse purchase transition,CONFIRMED,m1-ai-diagnosis.md; control-m1.log; pytest-m1-t1.log
+Codex,Not recorded,2651102,FR-08,M1 causes incorrect purchase statistics,CONFIRMED,pytest-m1-t1.log; test_statistics_after_changes_and_filters
+Codex,Not recorded,c76b3e0,FR-06,Minimal condition fix restores all purchase transitions,CONFIRMED,m1-fix.patch; control-m1-fixed.log; pytest-m1-fixed-t1.log
+ChatGPT,Not recorded,63d1d03,FR-01,Apostrophe removal corrupts stored list name,CONFIRMED,control-m3.log; pytest-m3-t1.log
+ChatGPT,Not recorded,63d1d03,MUTATION,T0 survives M3 while T1 kills M3,CONFIRMED,mutation-matrix.csv; pytest-m3-t0.log; pytest-m3-t1.log
+ChatGPT,Not recorded,d29a073,FR-01,Original bound name restores text integrity,CONFIRMED,m3-fix.patch; control-m3-fixed.log; pytest-m3-fixed-t1.log

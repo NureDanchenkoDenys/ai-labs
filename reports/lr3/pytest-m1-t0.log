@@ -1,0 +1,352 @@
+........................................................................ [ 44%]
+...........................................FF........................... [ 88%]
+.................F.                                                      [100%]
+================================== FAILURES ===================================
+______________________ test_purchase_forward_and_reverse ______________________
+
+client = <starlette.testclient.TestClient object at 0x0000026CD6881590>
+db_path = WindowsPath('USER_PROFILE/AppData/Local/Temp/pytest-of-denda/pytest-24/test_purchase_forward_and_reve0/test.db')
+
+    def test_purchase_forward_and_reverse(
+        client: TestClient,
+        db_path: Path,
+    ) -> None:
+        list_a = _create_list(client, name="\u041d\u0430 \u0442\u0438\u0436\u0434\u0435\u043d\u044c")
+        list_b = _create_list(client, name="\u0406\u043d\u0448\u0438\u0439 \u0441\u043f\u0438\u0441\u043e\u043a")
+    
+        item_primary = _create_item(
+            client,
+            list_a,
+            name="\u0422\u043e\u043c\u0430\u0442\u0438",
+            quantity=1.5,
+            unit="\u043a\u0433",
+            category_id=2,
+        )
+        item_sibling = _create_item(
+            client,
+            list_a,
+            name="\u041c\u043e\u043b\u043e\u043a\u043e",
+            quantity=2,
+            unit="\u043b",
+            category_id=1,
+        )
+        item_other = _create_item(
+            client,
+            list_b,
+            name="\u0425\u043b\u0456\u0431",
+            quantity=1,
+            unit="\u0448\u0442",
+            category_id=5,
+        )
+        primary_id = int(item_primary["id"])
+        sibling_id = int(item_sibling["id"])
+        other_id = int(item_other["id"])
+    
+        assert item_primary["is_purchased"] is False
+        assert _fetch_is_purchased(db_path, primary_id) == 0
+    
+        # AC-06-01: \u043f\u0435\u0440\u0435\u0445\u0456\u0434 false -> true; \u0443\u0441\u0456 \u0456\u043d\u0448\u0456 \u043f\u043e\u043b\u044f \u0442\u0430 \u0441\u0443\u0441\u0456\u0434\u043d\u0456 \u043f\u043e\u0437\u0438\u0446\u0456\u0457 \u0431\u0435\u0437 \u0437\u043c\u0456\u043d.
+        resp_true = client.patch(
+            f"/lists/{list_a}/items/{primary_id}/purchase",
+            json={"is_purchased": True},
+        )
+        assert resp_true.status_code == 200
+        purchased_state = resp_true.json()
+        assert set(purchased_state.keys()) == {
+            "id",
+            "list_id",
+            "name",
+            "quantity",
+            "unit",
+            "category_id",
+            "is_purchased",
+            "created_at",
+        }
+        assert purchased_state == {**item_primary, "is_purchased": True}
+        assert purchased_state["is_purchased"] is True
+        assert purchased_state["created_at"] == item_primary["created_at"]
+        assert _fetch_is_purchased(db_path, primary_id) == 1
+        assert _get_item(client, list_a, primary_id) == purchased_state
+        assert _get_item(client, list_a, sibling_id) == item_sibling
+        assert _get_item(client, list_b, other_id) == item_other
+    
+        # AC-06-01 / BR-02: \u0437\u0432\u043e\u0440\u043e\u0442\u043d\u0438\u0439 \u043f\u0435\u0440\u0435\u0445\u0456\u0434 true -> false.
+        resp_false = client.patch(
+            f"/lists/{list_a}/items/{primary_id}/purchase",
+            json={"is_purchased": False},
+        )
+        assert resp_false.status_code == 200
+        unpurchased_state = resp_false.json()
+>       assert unpurchased_state == item_primary
+E       AssertionError: assert {'id': 1, 'li...ty': 1.5, ...} == {'id': 1, 'li...ty': 1.5, ...}
+E         
+E         Omitting 7 identical items, use -vv to show
+E         Differing items:
+E         {'is_purchased': True} != {'is_purchased': False}
+E         Use -v to get more diff
+
+tests\test_items.py:1369: AssertionError
+_____________________ test_purchase_repeated_state_matrix _____________________
+
+client = <starlette.testclient.TestClient object at 0x0000026CD6B979B0>
+db_path = WindowsPath('USER_PROFILE/AppData/Local/Temp/pytest-of-denda/pytest-24/test_purchase_repeated_state_m0/test.db')
+
+    def test_purchase_repeated_state_matrix(
+        client: TestClient,
+        db_path: Path,
+    ) -> None:
+        list_id = _create_list(client, name="\u041d\u0430 \u0442\u0438\u0436\u0434\u0435\u043d\u044c")
+        original = _create_item(
+            client,
+            list_id,
+            name="\u041c\u043e\u043b\u043e\u043a\u043e",
+            quantity=2,
+            unit="\u043b",
+            category_id=1,
+        )
+        item_id = int(original["id"])
+    
+        # AC-06-02 / BR-02: \u043f\u043e\u0432\u043d\u0430 \u043c\u0430\u0442\u0440\u0438\u0446\u044f 2x2 (false->false, false->true, true->true, true->false).
+        for target_state in (False, True, True, False):
+            resp = client.patch(
+                f"/lists/{list_id}/items/{item_id}/purchase",
+                json={"is_purchased": target_state},
+            )
+            assert resp.status_code == 200
+            expected = {**original, "is_purchased": target_state}
+            body = resp.json()
+>           assert body == expected
+E           AssertionError: assert {'id': 1, 'li...tity': 2, ...} == {'id': 1, 'li...tity': 2, ...}
+E             
+E             Omitting 7 identical items, use -vv to show
+E             Differing items:
+E             {'is_purchased': True} != {'is_purchased': False}
+E             Use -v to get more diff
+
+tests\test_items.py:1437: AssertionError
+__________________ test_statistics_after_changes_and_filters __________________
+
+client = <starlette.testclient.TestClient object at 0x0000026CD6991040>
+
+    def test_statistics_after_changes_and_filters(client: TestClient) -> None:
+        list_id = _create_list(client, name="\u0414\u0438\u043d\u0430\u043c\u0456\u0447\u043d\u0438\u0439 \u0441\u043f\u0438\u0441\u043e\u043a")
+    
+        # \u041f\u043e\u0447\u0430\u0442\u043a\u043e\u0432\u043e \u043f\u043e\u0440\u043e\u0436\u043d\u0456\u0439 \u0441\u043f\u0438\u0441\u043e\u043a.
+        _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={},
+        )
+    
+        # 1. POST \u043d\u043e\u0432\u0438\u0445 \u043f\u043e\u0437\u0438\u0446\u0456\u0439 \u043e\u043d\u043e\u0432\u043b\u044e\u0454 \u0437\u0430\u0433\u0430\u043b\u044c\u043d\u0456 \u0439 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0456\u0439\u043d\u0456 \u043b\u0456\u0447\u0438\u043b\u044c\u043d\u0438\u043a\u0438.
+        item_milk = _create_item(
+            client,
+            list_id,
+            name="\u041c\u043e\u043b\u043e\u043a\u043e",
+            quantity=2,
+            unit="\u043b",
+            category_id=1,
+        )
+        item_cucumbers = _create_item(
+            client,
+            list_id,
+            name="\u041e\u0433\u0456\u0440\u043a\u0438",
+            quantity=0.5,
+            unit="\u043a\u0433",
+            category_id=2,
+        )
+        item_apples = _create_item(
+            client,
+            list_id,
+            name="\u042f\u0431\u043b\u0443\u043a\u0430",
+            quantity=1,
+            unit="\u043a\u0433",
+            category_id=3,
+        )
+        _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={
+                1: (1, 0, 1),
+                2: (1, 0, 1),
+                3: (1, 0, 1),
+            },
+        )
+    
+        # 2. \u0424\u0456\u043b\u044c\u0442\u0440\u0438 API-05 (\u0432\u043a\u043b\u044e\u0447\u043d\u043e \u0437 \u043f\u043e\u0440\u043e\u0436\u043d\u0456\u043c \u0437\u0431\u0456\u0433\u043e\u043c) \u043d\u0435 \u0432\u043f\u043b\u0438\u0432\u0430\u044e\u0442\u044c \u043d\u0430 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0443 (D-08 / BR-05).
+        for filtered_url, expected_len in (
+            (f"/lists/{list_id}?category_id=1", 1),
+            (f"/lists/{list_id}?is_purchased=true", 0),
+            (f"/lists/{list_id}?category_id=1&is_purchased=false", 1),
+        ):
+            resp_filtered = client.get(filtered_url)
+            assert resp_filtered.status_code == 200
+            assert len(resp_filtered.json()["items"]) == expected_len
+            _assert_statistics_response(
+                client.get(f"/lists/{list_id}/statistics"),
+                expected_list_id=list_id,
+                expected_category_counts={
+                    1: (1, 0, 1),
+                    2: (1, 0, 1),
+                    3: (1, 0, 1),
+                },
+            )
+    
+        # 3. PATCH category_id \u043f\u0435\u0440\u0435\u043d\u043e\u0441\u0438\u0442\u044c \u043f\u043e\u0437\u0438\u0446\u0456\u044e \u043c\u0456\u0436 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0456\u044f\u043c\u0438 \u0437\u0456 \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043d\u044f\u043c \u0437\u0430\u0433\u0430\u043b\u044c\u043d\u0438\u0445 \u043f\u0456\u0434\u0441\u0443\u043c\u043a\u0456\u0432.
+        resp_patch_cat = client.patch(
+            f"/lists/{list_id}/items/{item_milk['id']}",
+            json={"category_id": 7},
+        )
+        assert resp_patch_cat.status_code == 200
+        _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={
+                2: (1, 0, 1),
+                3: (1, 0, 1),
+                7: (1, 0, 1),
+            },
+        )
+    
+        # PATCH quantity/name \u0431\u0435\u0437 \u0437\u043c\u0456\u043d\u0438 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0456\u0457 \u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0454 \u043b\u0456\u0447\u0438\u043b\u044c\u043d\u0438\u043a\u0438 \u043f\u043e\u0437\u0438\u0446\u0456\u0439.
+        resp_patch_qty = client.patch(
+            f"/lists/{list_id}/items/{item_milk['id']}",
+            json={"name": "\u0412\u0456\u0432\u0441\u044f\u043d\u0438\u0439 \u043d\u0430\u043f\u0456\u0439", "quantity": 5},
+        )
+        assert resp_patch_qty.status_code == 200
+        _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={
+                2: (1, 0, 1),
+                3: (1, 0, 1),
+                7: (1, 0, 1),
+            },
+        )
+    
+        # 4. PATCH purchase: false -> true, \u043f\u043e\u0432\u0442\u043e\u0440\u043d\u0435 true -> true, \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0435\u043d\u043d\u044f \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0456\u0457 \u043f\u0440\u0438\u0434\u0431\u0430\u043d\u043e\u0457, true -> false.
+        _set_purchased(client, list_id, int(item_milk["id"]), True)
+        _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={
+                2: (1, 0, 1),
+                3: (1, 0, 1),
+                7: (1, 1, 0),
+            },
+        )
+    
+        _set_purchased(client, list_id, int(item_milk["id"]), True)
+        _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={
+                2: (1, 0, 1),
+                3: (1, 0, 1),
+                7: (1, 1, 0),
+            },
+        )
+    
+        resp_move_purchased = client.patch(
+            f"/lists/{list_id}/items/{item_milk['id']}",
+            json={"category_id": 8},
+        )
+        assert resp_move_purchased.status_code == 200
+        _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={
+                2: (1, 0, 1),
+                3: (1, 0, 1),
+                8: (1, 1, 0),
+            },
+        )
+    
+        _set_purchased(client, list_id, int(item_milk["id"]), False)
+>       _assert_statistics_response(
+            client.get(f"/lists/{list_id}/statistics"),
+            expected_list_id=list_id,
+            expected_category_counts={
+                2: (1, 0, 1),
+                3: (1, 0, 1),
+                8: (1, 0, 1),
+            },
+        )
+
+tests\test_statistics.py:493: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+response = <Response [200 OK]>, expected_list_id = 1
+expected_category_counts = {2: (1, 0, 1), 3: (1, 0, 1), 8: (1, 0, 1)}
+
+    def _assert_statistics_response(
+        response: Any,
+        expected_list_id: int,
+        expected_category_counts: dict[int, tuple[int, int, int]],
+    ) -> dict[str, Any]:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("application/json")
+        data = response.json()
+    
+        assert set(data.keys()) == {
+            "list_id",
+            "total_items",
+            "purchased_items",
+            "unpurchased_items",
+            "categories",
+        }
+        assert type(data["list_id"]) is int
+        assert data["list_id"] == expected_list_id
+        for key in ("total_items", "purchased_items", "unpurchased_items"):
+            assert type(data[key]) is int
+            assert data[key] >= 0
+    
+        categories = data["categories"]
+        assert isinstance(categories, list)
+        assert len(categories) == len(CATEGORIES) == 10
+    
+        sum_total = 0
+        sum_purchased = 0
+        sum_unpurchased = 0
+        for cat_entry, (expected_id, expected_name, _) in zip(
+            categories,
+            CATEGORIES,
+            strict=True,
+        ):
+            assert set(cat_entry.keys()) == {
+                "category_id",
+                "category_name",
+                "total_items",
+                "purchased_items",
+                "unpurchased_items",
+            }
+            assert type(cat_entry["category_id"]) is int
+            assert cat_entry["category_id"] == expected_id
+            assert cat_entry["category_name"] == expected_name
+            for key in ("total_items", "purchased_items", "unpurchased_items"):
+                assert type(cat_entry[key]) is int
+                assert cat_entry[key] >= 0
+    
+            expected_cat = expected_category_counts.get(expected_id, (0, 0, 0))
+>           assert (
+                cat_entry["total_items"],
+                cat_entry["purchased_items"],
+                cat_entry["unpurchased_items"],
+            ) == expected_cat
+E           assert (1, 1, 0) == (1, 0, 1)
+E             
+E             At index 1 diff: 1 != 0
+E             Use -v to get more diff
+
+tests\test_statistics.py:125: AssertionError
+============================== warnings summary ===============================
+..\ai-labs\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\ai-labs\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_items.py::test_purchase_forward_and_reverse - AssertionErro...
+FAILED tests/test_items.py::test_purchase_repeated_state_matrix - AssertionEr...
+FAILED tests/test_statistics.py::test_statistics_after_changes_and_filters - ...
+3 failed, 160 passed, 1 warning in 6.94s

@@ -1,0 +1,56 @@
+........................................................................ [ 44%]
+.....................................F.................................. [ 88%]
+...................                                                      [100%]
+================================== FAILURES ===================================
+______________________ test_patch_item_atomic_rejection _______________________
+
+client = <starlette.testclient.TestClient object at 0x0000017110654F30>
+db_path = WindowsPath('USER_PROFILE/AppData/Local/Temp/pytest-of-denda/pytest-26/test_patch_item_atomic_rejecti0/test.db')
+
+    def test_patch_item_atomic_rejection(
+        client: TestClient,
+        db_path: Path,
+    ) -> None:
+        list_id = _create_list(client)
+        original = _create_item(
+            client,
+            list_id,
+            name="\u041c\u043e\u043b\u043e\u043a\u043e",
+            quantity=2,
+            unit="\u043b",
+            category_id=1,
+        )
+        item_id = int(original["id"])
+    
+        # AC-04-02: \u043a\u043e\u0440\u0435\u043a\u0442\u043d\u0435 name + quantity=0 \u2192 422; \u0436\u043e\u0434\u043d\u0435 \u043f\u043e\u043b\u0435 \u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0454\u0442\u044c\u0441\u044f.
+        resp_qty = client.patch(
+            f"/lists/{list_id}/items/{item_id}",
+            json={"name": "\u041d\u043e\u0432\u0430 \u043d\u0430\u0437\u0432\u0430", "quantity": 0},
+        )
+        _assert_error(resp_qty, 422, "validation_error", field="body.quantity")
+        assert _get_item(client, list_id, item_id) == original
+    
+        # \u041a\u043e\u0440\u0435\u043a\u0442\u043d\u0435 name + \u043d\u0435\u0432\u0456\u0434\u043e\u043c\u0430 category_id=99 \u2192 422 category_not_found; name \u0431\u0435\u0437 \u0437\u043c\u0456\u043d.
+        resp_cat = client.patch(
+            f"/lists/{list_id}/items/{item_id}",
+            json={"name": "\u041d\u043e\u0432\u0430 \u043d\u0430\u0437\u0432\u0430", "category_id": 99},
+        )
+        _assert_error(resp_cat, 422, "category_not_found", field="body.category_id")
+>       assert _get_item(client, list_id, item_id) == original
+E       AssertionError: assert {'id': 1, 'li...tity': 2, ...} == {'id': 1, 'li...tity': 2, ...}
+E         
+E         Omitting 7 identical items, use -vv to show
+E         Differing items:
+E         {'name': '\u041d\u043e\u0432\u0430 \u043d\u0430\u0437\u0432\u0430'} != {'name': '\u041c\u043e\u043b\u043e\u043a\u043e'}
+E         Use -v to get more diff
+
+tests\test_items.py:640: AssertionError
+============================== warnings summary ===============================
+..\ai-labs\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\ai-labs\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_items.py::test_patch_item_atomic_rejection - AssertionError...
+1 failed, 162 passed, 1 warning in 6.60s
