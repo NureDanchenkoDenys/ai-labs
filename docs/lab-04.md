@@ -10,7 +10,7 @@
 **Заморожений коміт первинної реалізації до контрольного експерименту:** `d9406c772d3133c326b3d453bbf82e489c27d16f`  
 **Коміт фіксації контрольних наборів та оцінювача:** `04e549b300ab6cb1bbba6df24ad0f79175d47c11`  
 **Коміт первинних результатів експерименту:** `cadd45c`  
-**Постаудитна ревізія технічних виправлень (до регресійної перевірки):** `b86c6eb1f9c616af8347ea53ea239dfa55c0c842` (коміти `f3855d3` і `b86c6eb`; див. [docs/lab-04-audit.md](lab-04-audit.md))
+**Ревізії постаудитних технічних виправлень (до регресійних перевірок):** `b86c6eb` (цикл 1: `f3855d3`, `b86c6eb`) та `8f77b4837acb3f28433a0626f509633a1b1d6e42` (цикл 2: `5cc3e5f`, `8f77b48`; див. [docs/lab-04-audit.md](lab-04-audit.md))
 
 ---
 
@@ -23,7 +23,7 @@
 **Адаптація методички (`FR-08` Mini Issue Tracker → `FR-09` система списків покупок) і проєктні рішення (`D-11`–`D-15`, не погоджені викладачем як зовнішня специфікація):**
 1. **Відсутність розділу 12 у методичних матеріалах (`D-15`):** у наданих методичних вказівках (оригінальний файл DOCX / переглянуті сторінки, розділи 1–11 + джерела) тричі є посилання на «розділ 12», але сам розділ фізично відсутній. Адаптацію виконано на основі специфікації `FR-09` із ЛР1 і розділів 1–11 без вигадування відсутніх положень.
 2. **Без штучного поля `priority` (`D-10`):** класифікуються 10 фіксованих категорій довідника `1..10` або `needs_clarification`.
-3. **Контрольований fallback замість `HTTP 503` для збоїв провайдера (`D-11`):** при `provider=disabled` і провайдерних збоях (`timeout`, `unavailable`, `invalid_output`) `API-11` повертає `HTTP 200` із резервною порадою `RuleBasedClassifier` (`source="rule_based"`, `fallback_used=true`, `error_code`), без автоповторів. Винятково при критично пошкодженій ініціалізації самої підсистеми рекомендацій (`AI_PROVIDER`/`AI_MODE` або відсутні картки в активному режимі) `API-11` повертає `HTTP 503 ai_unavailable` без фіктивної поради, тоді як `FR-01`–`FR-08` працюють штатно (`NFR-05`).
+3. **Контрольований fallback замість `HTTP 503` для збоїв провайдера (`D-11`):** при `provider=disabled` і провайдерних збоях (`timeout`, `unavailable`, `invalid_output`) `API-11` повертає `HTTP 200` із резервною порадою `RuleBasedClassifier` (`source="rule_based"`, `fallback_used=true`, `error_code`), без автоповторів. При критичній помилці ініціалізації самої підсистеми рекомендацій (`AI_PROVIDER`/`AI_MODE` або пошкоджені картки в активному режимі) `API-11` повертає `HTTP 503 ai_unavailable`, тоді як ручний вибір категорії та `FR-01`–`FR-08` залишаються повністю доступними (`NFR-05`).
 4. **Розширена плоска схема відповіді (`D-12`):** збережено 4 предметні поля ЛР1 (`status`, `category_id`, `category_name`, `reason`) і додано 6 серверних метаданих (`source`, `fallback_used`, `error_code`, `needs_review=true`, `retrieved_card_ids`, `latency_ms`). У `ProviderSuggestion` поле `category_id` є обов’язковим (ціле `1..10` або явний `null`). Це змінює контракт відносно чернетки `lab01-spec` і не оголошується абсолютно зворотно сумісним.
 5. **Суворіші ліміти (`D-13`):** скінченний наскрізний дедлайн одного виклику провайдера `(0, 8.0]` с (типово `8.0` с через асинхронний `asyncio.wait_for`, сумарно до `16.0` с для 2-крокового агента), потоковий ліміт зовнішнього HTTP-конверта `65536` байт, `reason` `1..160` символів після `strip()`, перевірка `<= 4096` байт UTF-8 тексту моделі **до** парсингу JSON.
 6. **10 карток `C-01`–`C-10` без фіктивної категорії `other` (`D-14`):** за 0 збігів `CardRetriever` повертає `[]`.
@@ -51,8 +51,8 @@ flowchart LR
 
 **Фактичний розподіл внеску та використання AI (чесно за [docs/ai-log.md](ai-log.md)):**
 - **Пархоменко Олександр і Данченко Денис:** підготовка середовища й базового коміту `84e7382`, постановка задачі, затвердження плану та проєктних рішень `D-11`–`D-15`, надання контрольних наборів, рішення щодо збереження 40+5 прикладів; особисте ручне оцінювання 5 пояснень і перехресне ревью розмітки перебувають у статусі **`PENDING`**.
-- **Antigravity (Gemini):** аналіз методички, реалізація коду, агентного режиму, скрипта оцінювання, 98 нових автотестів, постаудитні виправлення (`f3855d3`, `b86c6eb`), виконання локальних перевірок і підготовка документації.
-- **Codex (незалежний AI-рев’юер):** незалежний аудит ревізії `1ef2646`, виявлення 16 зауважень (`H1–H2`, `M1–M7`, `L1–L7`), звірка повних логічних знімків SQLite і перерахунок метрик.
+- **Antigravity (Gemini):** аналіз методички, реалізація коду, агентного режиму, скрипта оцінювання, 116 нових автотестів, два цикли постаудитних виправлень (`f3855d3`, `b86c6eb`, `5cc3e5f`, `8f77b48`), виконання локальних перевірок і підготовка документації.
+- **Codex (незалежний AI-рев’юер):** два незалежні аудити (`1ef2646` та `6322669`), виявлення й перевірка технічних зауважень (`H1–H2`, `M1–M7`, `L1–L7`, `timing_runs`), звірка логічних знімків SQLite і перерахунок метрик.
 - **ChatGPT (окремий асистент):** незалежна генерація `data/recommendations-test.jsonl` (40) і `data/recommendations-ambiguous.jsonl` (5) без перегляду словника baseline.
 
 ---
@@ -164,25 +164,25 @@ flowchart LR
 
 ## 7. Автоматизовані перевірки, постаудитна регресія та стан критеріїв
 
-### 7.1 Постаудитні технічні перевірки (`reports/lr4/post-audit/`, ревізія `b86c6eb`)
+### 7.1 Фінальні постаудитні технічні перевірки (`reports/lr4/final-verification/`, ревізія `8f77b48`)
 
-- **`python -m pip check`:** `No broken requirements found.` ([pip-check-post-audit.log](../reports/lr4/post-audit/pip-check-post-audit.log))
-- **`python -m pytest -q`:** **`270 passed, 1 warning in 8.60s`** — `172` незмінні тести T1 ЛР3 + `66` первинних тестів ЛР4 + `6` первинних тестів оцінювача + `26` постаудитних регресійних тестів ([pytest-post-audit.log](../reports/lr4/post-audit/pytest-post-audit.log)). *(Історично на `d9406c7` окремий `pytest-pre-test.log` не зберігався — лише `coverage-pre-test.json`; постаудитне відтворення 238 тестів на архіві `d9406c7` збережено в [pytest-d9406c7-repro.log](../reports/lr4/post-audit/pytest-d9406c7-repro.log).)*
-- **`python -m pytest --cov=app --cov-branch`:** **`270 passed in 8.99s`**, рядки **1391 / 1484 (93.73%)**, гілки **314 / 382 (82.20%)**, комбіновано **91.37%** (`app/main.py` — **100%**) ([coverage-post-audit.log](../reports/lr4/post-audit/coverage-post-audit.log), [coverage-post-audit.json](../reports/lr4/post-audit/coverage-post-audit.json)).
-- **`python -m ruff check app tests scripts --select E4,E7,E9,F,I`:** `All checks passed!` ([ruff-post-audit.log](../reports/lr4/post-audit/ruff-post-audit.log)).
-- **`python -m bandit -r app`:** **0 попереджень** у `app/recommendations/` і `app/main.py`; збережено 1 відоме спростоване попередження ЛР3 `B608` (MEDIUM) у `app/db.py:327` без `#nosec` ([bandit-post-audit.json](../reports/lr4/post-audit/bandit-post-audit.json)).
-- **Постаудитна регресійна перевірка** (не новий незалежний експеримент; [post-audit/eval-metrics.json](../reports/lr4/post-audit/eval-metrics.json)): підтвердила незмінність усіх класифікаційних метрик — `accuracy = 31/40 (77.50%)`, `macro-F1 = 0.8619`, `Hit@2 = 35/40 (87.50%)`, `ambiguous = 3/5 (60.00%)`; затримка на 120 вимірах `test` — медіана `0.086 мс`, `p95 = 0.135 мс`, `max = 0.247 мс`; усі 135 окремих вимірів збережено в [post-audit/eval-latency-samples.jsonl](../reports/lr4/post-audit/eval-latency-samples.jsonl). Офлайн-перевірка бюджету `OllamaProvider` підтверджена як при `max_calls=3`, так і для спільного `CallBudget(30)`.
+- **`python -m pip check`:** `No broken requirements found.` ([pip-check-final-verification.log](../reports/lr4/final-verification/pip-check-final-verification.log))
+- **`python -m pytest -q`:** **`288 passed, 1 warning`** — `172` незмінні тести T1 ЛР3 + `66` первинних тестів ЛР4 + `6` первинних тестів оцінювача + `26` тестів циклу аудиту 1 + `18` цільових регресійних тестів циклу 2 ([pytest-final-verification.log](../reports/lr4/final-verification/pytest-final-verification.log)). *(Історично на `d9406c7` окремий `pytest-pre-test.log` не зберігався — лише `coverage-pre-test.json`; постаудитне відтворення 238 тестів на архіві `d9406c7` збережено в [pytest-d9406c7-repro.log](../reports/lr4/post-audit/pytest-d9406c7-repro.log).)*
+- **`python -m pytest --cov=app --cov-branch`:** **`288 passed`**, рядки **1472 / 1574 (93.52%)**, гілки **339 / 420 (80.71%)**, комбіновано **90.82%** (`app/main.py` — **100%**) ([coverage-final-verification.log](../reports/lr4/final-verification/coverage-final-verification.log), [coverage-final-verification.json](../reports/lr4/final-verification/coverage-final-verification.json)).
+- **`python -m ruff check app tests scripts --select E4,E7,E9,F,I`:** `All checks passed!` ([ruff-final-verification.log](../reports/lr4/final-verification/ruff-final-verification.log)).
+- **`python -m bandit -r app`:** **0 попереджень** у `app/recommendations/` і `app/main.py`; збережено 1 відоме спростоване попередження ЛР3 `B608` (MEDIUM) у `app/db.py:327` без `#nosec` ([bandit-final-verification.json](../reports/lr4/final-verification/bandit-final-verification.json)).
+- **Регресійне відтворення** (не новий незалежний експеримент; [final-verification/eval-metrics.json](../reports/lr4/final-verification/eval-metrics.json)): підтвердило повну незмінність усіх класифікаційних метрик — `accuracy = 31/40 (77.50%)`, `macro-F1 = 0.8619`, `Hit@2 = 35/40 (87.50%)`, `ambiguous = 3/5 (60.00%)`; усі 135 окремих вимірів збережено в [final-verification/eval-latency-samples.jsonl](../reports/lr4/final-verification/eval-latency-samples.jsonl); усі 4 ролі входів зафіксовано в `input_datasets_sha256` ([final-verification/experiment-config.json](../reports/lr4/final-verification/experiment-config.json)). Офлайн-перевірка бюджету підтверджена для `max_calls=3`, спільного `CallBudget(30)` і єдиного контексту `ExperimentBudgetContext(30)`.
 
 ### 7.2 Стан покриття критеріїв методички (§11)
 
-*(Остаточне оцінювання здійснює викладач; нижче розмежовано технічно перевірені, сценарні `MockLLM`, невиміряні `N/A` та людські етапи `PENDING`.)*
+*(Остаточне оцінювання здійснює викладач; попередні оцінки незалежного AI-аудитора не є оцінкою викладача. Нижче розмежовано технічно перевірені, сценарні `MockLLM`, невиміряні `N/A` та людські етапи `PENDING`.)*
 
 | Критерій (§11) | Макс. балів | Технічний та сценарний статус | Що лишається за людьми / викладачем |
 | --- | ---: | --- | --- |
-| 1. Робота сервісу | 20 | `FR-09` → `AC-09-01..04` → `API-11` → тести; усунуто H1 (async + дедлайн), H2 (ізоляція NFR-05), M1 (`retrieved_card_ids`), L2 | Підтвердження доменної адаптації викладачем (`PENDING`) |
-| 2. Базові автотести | 20 | `172` T1 + `98` нових тестів ЛР4 (`270 passed`), включно з `H1`, `H2`, `M1–M4`, `A1–A4` і повними знімками БД в інтеграційних API-тестах | — |
-| 3. Експеримент | 20 | Первинний прогін (`cadd45c`) збережено; регресійний прогін (`post-audit/`) додав усі 135 вимірів затримки; якість реальної LLM — `N/A` | Ручна оцінка 5 пояснень (`eval-summary-review.md`, `PENDING`) і перехресне ревью розмітки (`PENDING`) |
-| 4. Код і відтворюваність | 10 | Ізольований `app/recommendations/`, 0 секретів, безпечний `--output-dir`, спільний `CallBudget(30)`, точний маніфест 16 SHA-256 | Підтвердження особистого внеску учасників |
+| 1. Робота сервісу | 20 | `FR-09` → `AC-09-01..04` → `API-11` → тести; `H1`, `H2`, `L2` — `VERIFIED FIXED`; `M1` — `FIXED / PENDING INDEPENDENT VERIFICATION` | Підтвердження доменної адаптації викладачем (`PENDING`) |
+| 2. Базові автотести | 20 | `172` T1 + `116` нових тестів ЛР4 (`288 passed`), включно з `H1–H2`, `M1–M6`, `A1–A4`, `timing_runs` і повними знімками БД в API-сценаріях | — |
+| 3. Експеримент | 20 | Первинний прогін (`cadd45c`) і `post-audit/` збережено; `final-verification/` додав рольовий маніфест і перевірку `timing_runs`; якість реальної LLM — `N/A` | Ручна оцінка 5 пояснень (`eval-summary-review.md`, `PENDING`) і перехресне ревью розмітки (`PENDING`) |
+| 4. Код і відтворюваність | 10 | Ізольований `app/recommendations/`, 0 секретів, `ExperimentBudgetContext(30)`, сире потокове обмеження конверта, повна валідація URL, рольовий маніфест SHA-256 (`M2–M5`: `FIXED / PENDING INDEPENDENT VERIFICATION`) | Підтвердження особистого внеску учасників |
 | 5. Журнал і захист | 10 | Запис Skill v2 (зріз F) і журналу аудиту в `docs/ai-log.md`, матеріали в `docs/lab-04-defense.md` | Перехресне ревью, особисте рішення учасників і усний захист (`PENDING`) |
 | 6. Проєктування агента | 4 | Mermaid-схема, опис 2-го промпта й умов завершення | — |
 | 7. Реалізація двох шляхів | 6 | `finish` і `lookup_card → finish` (сценарний `MockLLM`, 100% офлайн) | — |

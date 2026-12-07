@@ -45,7 +45,7 @@
 - **`RuleBasedClassifier` (`app/recommendations/classifier.py`):** нормалізує вхідну назву (`strip()`, `casefold()`, уніфікація апострофів, стиснення пробілів), виділяє слова-токени (послідовності Unicode-літер із збереженням внутрішнього апострофа) та рахує кількість унікальних збігів із замороженим словником цілих токенів для 10 категорій (сформованим виключно на 20 `development`-прикладах і описах довідника `docs/requirements.md §4.3`). Повертає єдину категорію з максимальним додатним рахунком; при `0` збігів або рівності максимумів повертає `status="needs_clarification"` із `category_id=null`.
 - **Картки категорій (`data/category_cards.json`) та `CardRetriever` (`app/recommendations/retriever.py`):** 10 карток `C-01`–`C-10` із точними `category_id`, `name`, `description` довідника, правилами розмежування та ключовими основами. `CardRetriever` відбирає до 2 карток із найбільшим додатним числом збігів (тай-брейк — `category_id ASC`); за 0 збігів повертає `[]` (доменна адаптація `D-14`).
 - **Режими та перемикачі середовища (`app/recommendations/config.py`):**
-  - `AI_PROVIDER`: `disabled` (типово для локального запуску без мережі), `mock` (сценарний `MockLLM`), `llm` (опційний локальний асинхронний адаптер `OllamaProvider`: скінченний дедлайн `(0, 8.0]` с на 1 виклик, спільний `CallBudget` `<= 30` викликів у межах експерименту/процесу, loopback за замовчуванням, обов’язковий `https://` для віддаленого хоста з ключем, `trust_env=False`, `follow_redirects=False`).
+  - `AI_PROVIDER`: `disabled` (типово для локального запуску без мережі), `mock` (сценарний `MockLLM` із прямим асинхронним `agenerate()`), `llm` (опційний локальний асинхронний адаптер `OllamaProvider`: скінченний дедлайн `(0, 8.0]` с на 1 виклик, єдиний бюджет `ExperimentBudgetContext` / `CallBudget` `<= 30` викликів у межах одного експериментального запуску, `http://` лише для loopback і обов’язковий `https://` для дозволених віддалених хостів незалежно від ключа, `trust_env=False`, `follow_redirects=False`, `Accept-Encoding: identity` та потокове обмеження сирого HTTP-конверта `<= 65536` байт).
   - `AI_MODE`: `basic` (типово — 1 виклик провайдера із до 2 дібраними картками) або `agent` (двокроковий агент: `finish` за 1 виклик або `lookup_card` → 1 картка → `finish` за 2 виклики, сумарно до `16.0` с, без 3-го виклику).
   - Секрети (наприклад, `LLM_API_KEY`) читаються лише зі змінних середовища й ніколи не зберігаються у Git і не передаються у промпт. Помилки ініціалізації AI ізольовані від запуску `FR-01`–`FR-08` (`NFR-05`).
 
@@ -82,11 +82,11 @@
 │   ├── test_recommendations_api.py   # 45 тестів API-11, строгої валідації, fallback, OllamaProvider
 │   ├── test_recommendations_security.py # 4 тести prompt injection A1–A4 + синтетичні секрети
 │   ├── test_recommendations_agent.py # 17 тестів агентного режиму (2 шляхи, обмеження, збої)
-│   ├── test_recommendations_audit_fixes.py # 25 постаудитних тестів (H1-H2, M1-M4, L2)
-│   └── test_evaluate_recommendations.py # 7 юніт-тестів скрипта оцінювання (включно з M5-M6, L3, L5)
+│   ├── test_recommendations_audit_fixes.py # 38 постаудитних тестів (H1-H2, M1-M4, L2)
+│   └── test_evaluate_recommendations.py # 12 юніт-тестів скрипта оцінювання (M5-M6, L3, L5, timing_runs)
 ├── reports/
 │   ├── lr3/                          # Артефакти ЛР3
-│   └── lr4/                          # Первинний експеримент (cadd45c) та post-audit/ регресія ЛР4
+│   └── lr4/                          # Первинний експеримент (cadd45c), post-audit/ та final-verification/ ЛР4
 ├── docs/                             # Специфікація, звіти ЛР1–ЛР4, traceability, ai-log, захист
 ├── .agents/skills/tracker-slice/     # Skill v2 (зрізи A–F)
 ├── requirements-lr4-lock.txt         # Зафіксовані залежності середовища ЛР4
@@ -136,7 +136,7 @@ $env:AI_MODE="agent"
 ## Запуск тестів, оцінювання, демонстрації агента й аналізаторів (без мережі)
 
 ```powershell
-# 1. Усі тести T1 (172) + ЛР4 (98) = 270 тестів
+# 1. Усі тести T1 (172) + ЛР4 (116) = 288 тестів
 .\.venv\Scripts\python.exe -m pytest -q
 
 # 2. Покриття рядків і гілок
