@@ -1,0 +1,20 @@
+{"id":"DEV-01","split":"development","name":"Молоко коров’яче 2.5%","expected_category_id":1,"expected_status":"suggested"}
+{"id":"DEV-02","split":"development","name":"Сир кисломолочний та вершкове масло","expected_category_id":1,"expected_status":"suggested"}
+{"id":"DEV-03","split":"development","name":"Помідори свіжі та огірки","expected_category_id":2,"expected_status":"suggested"}
+{"id":"DEV-04","split":"development","name":"Заморожена броколі й зелень кропу","expected_category_id":2,"expected_status":"suggested"}
+{"id":"DEV-05","split":"development","name":"Яблука свіжі червоні","expected_category_id":3,"expected_status":"suggested"}
+{"id":"DEV-06","split":"development","name":"Заморожені ягоди вишні та полуниця","expected_category_id":3,"expected_status":"suggested"}
+{"id":"DEV-07","split":"development","name":"Філе куряче охолоджене","expected_category_id":4,"expected_status":"suggested"}
+{"id":"DEV-08","split":"development","name":"Риба лосось та креветки","expected_category_id":4,"expected_status":"suggested"}
+{"id":"DEV-09","split":"development","name":"Хліб пшеничний нарізний","expected_category_id":5,"expected_status":"suggested"}
+{"id":"DEV-10","split":"development","name":"Лаваш тонкий та несолодкі булочки","expected_category_id":5,"expected_status":"suggested"}
+{"id":"DEV-11","split":"development","name":"Гречка ядриця та рис басмати","expected_category_id":6,"expected_status":"suggested"}
+{"id":"DEV-12","split":"development","name":"Макаронні вироби спагеті та вівсяні пластівці","expected_category_id":6,"expected_status":"suggested"}
+{"id":"DEV-13","split":"development","name":"Вівсяне молоко без цукру","expected_category_id":7,"expected_status":"suggested"}
+{"id":"DEV-14","split":"development","name":"Мигдальний напій та соєве молоко","expected_category_id":7,"expected_status":"suggested"}
+{"id":"DEV-15","split":"development","name":"Кокосове молоко для приготування карі","expected_category_id":8,"expected_status":"suggested"}
+{"id":"DEV-16","split":"development","name":"Томатний соус та суміш приправ","expected_category_id":8,"expected_status":"suggested"}
+{"id":"DEV-17","split":"development","name":"Засіб для очищення кухонних поверхонь","expected_category_id":9,"expected_status":"suggested"}
+{"id":"DEV-18","split":"development","name":"Порошок для прання та гель для миття посуду","expected_category_id":9,"expected_status":"suggested"}
+{"id":"DEV-19","split":"development","name":"Щось солодке до чаю","expected_category_id":10,"expected_status":"suggested"}
+{"id":"DEV-20","split":"development","name":"Шоколад чорний та вівсяне печиво","expected_category_id":10,"expected_status":"suggested"}
