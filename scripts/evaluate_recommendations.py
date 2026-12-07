@@ -98,16 +98,30 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _safe_manifest_key(path: Path, repo_root: Path = REPO_ROOT) -> str:
+def _safe_manifest_key(
+    path: Path,
+    repo_root: Path = REPO_ROOT,
+    *,
+    role: str | None = None,
+) -> str:
     try:
         return path.resolve().relative_to(repo_root.resolve()).as_posix()
     except ValueError:
+        if role:
+            return f"<external:{role}>/{path.name}"
         return f"<external>/{path.name}"
+
+
+def validate_timing_runs(timing_runs: int) -> int:
+    if isinstance(timing_runs, bool) or not isinstance(timing_runs, int) or timing_runs < 1:
+        raise ValueError("Параметр timing_runs має бути цілим числом >= 1.")
+    return timing_runs
 
 
 def compute_frozen_hashes(
     repo_root: Path = REPO_ROOT,
     extra_paths: Sequence[str | Path] = (),
+    extra_role_paths: Mapping[str, str | Path] | None = None,
 ) -> dict[str, str]:
     result: dict[str, str] = {}
     for rel_path in FROZEN_COMPONENT_PATHS:
@@ -119,7 +133,41 @@ def compute_frozen_hashes(
         resolved = extra_path if extra_path.is_absolute() else repo_root / extra_path
         if resolved.exists():
             result[_safe_manifest_key(resolved, repo_root)] = sha256_file(resolved)
+    if extra_role_paths:
+        for role, raw_path in extra_role_paths.items():
+            role_path = Path(raw_path)
+            resolved = role_path if role_path.is_absolute() else repo_root / role_path
+            if resolved.exists():
+                result[_safe_manifest_key(resolved, repo_root, role=role)] = sha256_file(
+                    resolved
+                )
     return result
+
+
+def build_input_datasets_manifest(
+    *,
+    test_path: Path,
+    ambiguous_path: Path,
+    repo_root: Path = REPO_ROOT,
+) -> dict[str, dict[str, str]]:
+    role_paths = {
+        "category_cards": repo_root / "data" / "category_cards.json",
+        "development": repo_root / "data" / "recommendations-dev.jsonl",
+        "test": test_path if test_path.is_absolute() else repo_root / test_path,
+        "ambiguous": (
+            ambiguous_path
+            if ambiguous_path.is_absolute()
+            else repo_root / ambiguous_path
+        ),
+    }
+    manifest: dict[str, dict[str, str]] = {}
+    for role, file_path in role_paths.items():
+        if file_path.exists():
+            manifest[role] = {
+                "path": _safe_manifest_key(file_path, repo_root, role=role),
+                "sha256": sha256_file(file_path),
+            }
+    return manifest
 
 
 def load_jsonl_dataset(
@@ -379,6 +427,7 @@ def evaluate_service_on_examples(
     model_or_mock: str,
     timing_runs: int = 1,
 ) -> tuple[list[dict[str, Any]], dict[str, float | int], list[dict[str, Any]]]:
+    validate_timing_runs(timing_runs)
     categories = _categories_as_dicts()
     records: list[dict[str, Any]] = []
     all_latencies: list[float] = []
@@ -1023,6 +1072,7 @@ def run_evaluation(
     validate_standard_sizes: bool = True,
     overwrite: bool = False,
 ) -> dict[str, Any]:
+    validate_timing_runs(timing_runs)
     _ensure_safe_output_dir(output_dir, overwrite=overwrite)
     test_examples = load_jsonl_dataset(
         test_path,
@@ -1062,7 +1112,11 @@ def run_evaluation(
     error_cases = extract_error_cases(test_records, limit=40)
 
     frozen_hashes = compute_frozen_hashes(
-        extra_paths=(test_path, ambiguous_path)
+        extra_role_paths={"test": test_path, "ambiguous": ambiguous_path}
+    )
+    input_datasets_manifest = build_input_datasets_manifest(
+        test_path=test_path,
+        ambiguous_path=ambiguous_path,
     )
     experiment_config = {
         "timestamp_utc": datetime.now(timezone.utc)
@@ -1071,8 +1125,11 @@ def run_evaluation(
         .replace("+00:00", "Z"),
         "prompt_version": PROMPT_VERSION,
         "timing_runs": timing_runs,
-        "test_input_manifest_key": _safe_manifest_key(test_path),
-        "ambiguous_input_manifest_key": _safe_manifest_key(ambiguous_path),
+        "test_input_manifest_key": _safe_manifest_key(test_path, role="test"),
+        "ambiguous_input_manifest_key": _safe_manifest_key(
+            ambiguous_path, role="ambiguous"
+        ),
+        "input_datasets_sha256": input_datasets_manifest,
         "test_examples_count": len(test_examples),
         "ambiguous_examples_count": len(ambiguous_examples),
         "latency_samples_count": len(test_samples) + len(amb_samples),
@@ -1163,6 +1220,16 @@ def run_evaluation(
     return summary
 
 
+def _positive_int(raw_value: str) -> int:
+    try:
+        parsed = int(raw_value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Очікується ціле число >= 1.") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("timing_runs має бути >= 1.")
+    return parsed
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Відтворюване оцінювання компонента рекомендацій ЛР4 (FR-09)."
@@ -1190,9 +1257,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--timing-runs",
-        type=int,
+        type=_positive_int,
         default=3,
-        help="Кількість послідовних прогонів baseline для вимірювання часу.",
+        help="Кількість послідовних прогонів baseline для вимірювання часу (>= 1).",
     )
     parser.add_argument(
         "--overwrite",

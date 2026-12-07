@@ -12,7 +12,9 @@ from scripts.evaluate_recommendations import (
     evaluate_service_on_examples,
     load_jsonl_dataset,
     run_evaluation,
+    sha256_file,
 )
+from scripts.evaluate_recommendations import main as evaluate_main
 
 
 def test_compute_latency_stats_exact_median_p95_and_max() -> None:
@@ -253,13 +255,17 @@ def test_run_evaluation_end_to_end_on_synthetic_mini_dataset(tmp_path: Path) -> 
             validate_standard_sizes=False,
         )
 
-    # M5 & L5: у маніфесті SHA-256 хешуються фактичні входи, __init__.py та сам скрипт
+    # M5 & L5: у маніфесті SHA-256 хешуються фактичні входи за ролями, __init__.py та скрипт
     exp_cfg = json.loads((out_dir / "experiment-config.json").read_text(encoding="utf-8"))
     hashes = exp_cfg["frozen_component_sha256"]
     assert "app/recommendations/__init__.py" in hashes
     assert "scripts/evaluate_recommendations.py" in hashes
-    assert "<external>/mini-test.jsonl" in hashes
-    assert "<external>/mini-amb.jsonl" in hashes
+    assert "<external:test>/mini-test.jsonl" in hashes
+    assert "<external:ambiguous>/mini-amb.jsonl" in hashes
+    assert exp_cfg["input_datasets_sha256"]["test"]["sha256"] == sha256_file(mini_test)
+    assert exp_cfg["input_datasets_sha256"]["ambiguous"]["sha256"] == sha256_file(
+        mini_amb
+    )
     assert "100 балів" not in exp_cfg["real_llm_reason"]
 
     # M6: усі 6 вимірів (2*2 test + 2*1 amb) збережені окремо в eval-latency-samples.jsonl
@@ -302,3 +308,94 @@ def test_l3_raw_valid_rate_counts_per_step_for_two_step_agent() -> None:
     assert metrics["provider_calls_total"] == 4
     assert metrics["raw_valid_count"] == 3
     assert metrics["raw_valid_rate"] == 0.75
+
+
+def test_m5_two_external_files_with_same_basename_do_not_collide_in_manifest(
+    tmp_path: Path,
+) -> None:
+    """M5: два зовнішні файли input.jsonl у різних теках отримують окремі ролі й обидва SHA-256."""
+    dir_a = tmp_path / "dir_a"
+    dir_b = tmp_path / "dir_b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+
+    ext_test = dir_a / "input.jsonl"
+    ext_test.write_text(
+        '{"id":"EX-01","split":"test","name":"Молоко коров’яче","expected_category_id":1,"expected_status":"suggested"}\n',
+        encoding="utf-8",
+    )
+    ext_amb = dir_b / "input.jsonl"
+    ext_amb.write_text(
+        '{"id":"EA-01","split":"ambiguous","name":"Крем","expected_category_id":null,"expected_status":"needs_clarification"}\n',
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "out"
+
+    run_evaluation(
+        test_path=ext_test,
+        ambiguous_path=ext_amb,
+        output_dir=out_dir,
+        timing_runs=1,
+        validate_standard_sizes=False,
+    )
+
+    raw_cfg = (out_dir / "experiment-config.json").read_text(encoding="utf-8")
+    assert str(tmp_path) not in raw_cfg
+    cfg = json.loads(raw_cfg)
+
+    expected_test_hash = sha256_file(ext_test)
+    expected_amb_hash = sha256_file(ext_amb)
+    assert expected_test_hash != expected_amb_hash
+
+    assert cfg["input_datasets_sha256"]["test"]["sha256"] == expected_test_hash
+    assert cfg["input_datasets_sha256"]["ambiguous"]["sha256"] == expected_amb_hash
+    assert cfg["input_datasets_sha256"]["development"]["sha256"]
+    assert cfg["input_datasets_sha256"]["category_cards"]["sha256"]
+    assert cfg["frozen_component_sha256"]["<external:test>/input.jsonl"] == expected_test_hash
+    assert cfg["frozen_component_sha256"]["<external:ambiguous>/input.jsonl"] == expected_amb_hash
+
+
+@pytest.mark.parametrize("bad_timing_runs", [0, -1, -5, False])
+def test_timing_runs_rejects_non_positive_programmatically_and_via_cli(
+    tmp_path: Path,
+    bad_timing_runs: int,
+) -> None:
+    """Додатковий дефект: timing_runs < 1 відхиляється до обчислень і запису файлів."""
+    mini_test = tmp_path / "t.jsonl"
+    mini_test.write_text(
+        '{"id":"MT-01","split":"test","name":"Молоко коров’яче","expected_category_id":1,"expected_status":"suggested"}\n',
+        encoding="utf-8",
+    )
+    mini_amb = tmp_path / "a.jsonl"
+    mini_amb.write_text(
+        '{"id":"MA-01","split":"ambiguous","name":"Крем","expected_category_id":null,"expected_status":"needs_clarification"}\n',
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "should_not_exist"
+
+    with pytest.raises(ValueError, match="timing_runs"):
+        run_evaluation(
+            test_path=mini_test,
+            ambiguous_path=mini_amb,
+            output_dir=out_dir,
+            timing_runs=bad_timing_runs,
+            validate_standard_sizes=False,
+        )
+    assert not out_dir.exists()
+
+    if type(bad_timing_runs) is int:
+        with pytest.raises(SystemExit) as exc_info:
+            evaluate_main(
+                [
+                    "--test-path",
+                    str(mini_test),
+                    "--ambiguous-path",
+                    str(mini_amb),
+                    "--output-dir",
+                    str(out_dir),
+                    "--timing-runs",
+                    str(bad_timing_runs),
+                ]
+            )
+        assert exc_info.value.code != 0
+        assert not out_dir.exists()
