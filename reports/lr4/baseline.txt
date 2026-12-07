@@ -1,0 +1,10 @@
+Date: 2026-12-07T16:05:27.9146838+01:00
+Branch: lab04/development
+Base commit: 25e2ca41e62761b304af8d61c4c77ce77287ab29
+Base tag: lab03-verified
+App tree: 95c2de5043fd4e96947828a14062d16b7dc7e5de
+Tests tree: 281449a7c06c8873e7852f703d5b69217eb3fa8d
+Python: Python 3.14.5
+Pytest: pytest 9.2.0
+Ruff: ruff 0.17.6
+Git: git version 2.52.0.windows.1
