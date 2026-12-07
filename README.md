@@ -45,9 +45,9 @@
 - **`RuleBasedClassifier` (`app/recommendations/classifier.py`):** нормалізує вхідну назву (`strip()`, `casefold()`, уніфікація апострофів, стиснення пробілів), виділяє слова-токени (послідовності Unicode-літер із збереженням внутрішнього апострофа) та рахує кількість унікальних збігів із замороженим словником цілих токенів для 10 категорій (сформованим виключно на 20 `development`-прикладах і описах довідника `docs/requirements.md §4.3`). Повертає єдину категорію з максимальним додатним рахунком; при `0` збігів або рівності максимумів повертає `status="needs_clarification"` із `category_id=null`.
 - **Картки категорій (`data/category_cards.json`) та `CardRetriever` (`app/recommendations/retriever.py`):** 10 карток `C-01`–`C-10` із точними `category_id`, `name`, `description` довідника, правилами розмежування та ключовими основами. `CardRetriever` відбирає до 2 карток із найбільшим додатним числом збігів (тай-брейк — `category_id ASC`); за 0 збігів повертає `[]` (доменна адаптація `D-14`).
 - **Режими та перемикачі середовища (`app/recommendations/config.py`):**
-  - `AI_PROVIDER`: `disabled` (типово для локального запуску без мережі), `mock` (сценарний `MockLLM`), `llm` (опційний локальний адаптер `OllamaProvider`, мережевий тайм-аут `LLM_TIMEOUT_SECONDS=8.0`, ліміт `LLM_MAX_CALLS=30`).
-  - `AI_MODE`: `basic` (типово — 1 виклик провайдера із до 2 дібраними картками) або `agent` (двокроковий агент: `finish` за 1 виклик або `lookup_card` → 1 картка → `finish` за 2 виклики, без 3-го виклику).
-  - Секрети (наприклад, `LLM_API_KEY`) читаються лише зі змінних середовища й ніколи не зберігаються у Git і не передаються у промпт.
+  - `AI_PROVIDER`: `disabled` (типово для локального запуску без мережі), `mock` (сценарний `MockLLM`), `llm` (опційний локальний асинхронний адаптер `OllamaProvider`: скінченний дедлайн `(0, 8.0]` с на 1 виклик, спільний `CallBudget` `<= 30` викликів у межах експерименту/процесу, loopback за замовчуванням, обов’язковий `https://` для віддаленого хоста з ключем, `trust_env=False`, `follow_redirects=False`).
+  - `AI_MODE`: `basic` (типово — 1 виклик провайдера із до 2 дібраними картками) або `agent` (двокроковий агент: `finish` за 1 виклик або `lookup_card` → 1 картка → `finish` за 2 виклики, сумарно до `16.0` с, без 3-го виклику).
+  - Секрети (наприклад, `LLM_API_KEY`) читаються лише зі змінних середовища й ніколи не зберігаються у Git і не передаються у промпт. Помилки ініціалізації AI ізольовані від запуску `FR-01`–`FR-08` (`NFR-05`).
 
 ## Структура проєкту
 
@@ -82,10 +82,11 @@
 │   ├── test_recommendations_api.py   # 45 тестів API-11, строгої валідації, fallback, OllamaProvider
 │   ├── test_recommendations_security.py # 4 тести prompt injection A1–A4 + синтетичні секрети
 │   ├── test_recommendations_agent.py # 17 тестів агентного режиму (2 шляхи, обмеження, збої)
-│   └── test_evaluate_recommendations.py # 6 юніт-тестів скрипта оцінювання
+│   ├── test_recommendations_audit_fixes.py # 25 постаудитних тестів (H1-H2, M1-M4, L2)
+│   └── test_evaluate_recommendations.py # 7 юніт-тестів скрипта оцінювання (включно з M5-M6, L3, L5)
 ├── reports/
 │   ├── lr3/                          # Артефакти ЛР3
-│   └── lr4/                          # Фактичні метрики, журнали тестів, A1–A4, агентні прогони ЛР4
+│   └── lr4/                          # Первинний експеримент (cadd45c) та post-audit/ регресія ЛР4
 ├── docs/                             # Специфікація, звіти ЛР1–ЛР4, traceability, ai-log, захист
 ├── .agents/skills/tracker-slice/     # Skill v2 (зрізи A–F)
 ├── requirements-lr4-lock.txt         # Зафіксовані залежності середовища ЛР4
@@ -94,7 +95,7 @@
 
 ## Вимоги та встановлення (Windows PowerShell)
 
-- **Python:** `>= 3.10` (перевірено на `Python 3.14.5`).
+- **Python:** **`>= 3.11`** (відповідно до зафіксованих версій `fastapi==0.165.0`, `starlette==1.10.0`, `coverage==7.18.0` у [requirements-lr4-lock.txt](requirements-lr4-lock.txt); перевірено на `Python 3.14.5`).
 
 ```powershell
 python -m venv .venv
@@ -123,15 +124,19 @@ $env:AI_MODE="agent"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-3. Перевірка роботи локально:
+3. Перевірка роботи локально (офлайн через HTTP / OpenAPI):
    - `GET http://127.0.0.1:8000/health` → `200 OK`, `{"status": "ok"}`;
-   - `POST http://127.0.0.1:8000/recommendations/category` з тілом `{"name": "Кефір нежирний"}` → `200 OK`, рекомендація з `source="rule_based"`, `fallback_used=true`, `error_code="disabled"`, `needs_review=true`;
-   - Swagger UI: `http://127.0.0.1:8000/docs`.
+   - `GET http://127.0.0.1:8000/openapi.json` → повна схема OpenAPI локально без інтернету;
+   - `POST http://127.0.0.1:8000/recommendations/category` з тілом `{"name": "Кефір нежирний"}` → `200 OK`, рекомендація з `source="rule_based"`, `fallback_used=true`, `error_code="disabled"`, `needs_review=true`:
+     ```powershell
+     Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/recommendations/category -ContentType "application/json; charset=utf-8" -Body '{"name":"Кефір нежирний"}'
+     ```
+   - Swagger UI: `http://127.0.0.1:8000/docs` *(примітка: стандартний Swagger UI FastAPI завантажує клієнтські JS/CSS ресурси з CDN, тому для повністю офлайн-демонстрації використовуйте HTTP-запити та `/openapi.json`)*.
 
 ## Запуск тестів, оцінювання, демонстрації агента й аналізаторів (без мережі)
 
 ```powershell
-# 1. Усі тести T1 (172) + ЛР4 (72) = 244 тести
+# 1. Усі тести T1 (172) + ЛР4 (98) = 270 тестів
 .\.venv\Scripts\python.exe -m pytest -q
 
 # 2. Покриття рядків і гілок
@@ -140,8 +145,8 @@ $env:AI_MODE="agent"
 # 3. Демонстрація обох шляхів і обмежень агента (MockLLM, офлайн)
 .\.venv\Scripts\python.exe -m pytest tests/test_recommendations_agent.py -v
 
-# 4. Відтворюване оцінювання на 40 test + 5 ambiguous + A1–A4 + парне порівняння агента
-.\.venv\Scripts\python.exe scripts/evaluate_recommendations.py
+# 4. Безпечний повторний прогін оцінювання (пише в окремий каталог, не перезаписує reports/lr4/)
+.\.venv\Scripts\python.exe scripts/evaluate_recommendations.py --output-dir reports/lr4/rerun
 
 # 5. Статичний аналіз і безпека
 .\.venv\Scripts\python.exe -m ruff check app tests scripts --select E4,E7,E9,F,I
@@ -157,6 +162,7 @@ $env:AI_MODE="agent"
 | Файл | Зміст |
 | --- | --- |
 | [docs/lab-04.md](docs/lab-04.md) | Звіт ЛР4: адаптація, архітектура, схема агента, метрики на 40 test + 5 ambiguous, аналіз помилок, A1–A4, парне порівняння, обмеження |
+| [docs/lab-04-audit.md](docs/lab-04-audit.md) | Реєстр усунення всіх 16 зауважень незалежного аудиту Codex (`H1–H2`, `M1–M7`, `L1–L7`) |
 | [docs/lab-04-defense.md](docs/lab-04-defense.md) | Матеріали до захисту: сценарій демонстрації та відповіді на 7 питань розділу 11 |
 | [docs/requirements.md](docs/requirements.md) | Оновлені `BR-07`, `US-09` (`AC-09-01`–`AC-09-04`), проєктні рішення `D-11`–`D-15` |
 | [docs/api-contract.md](docs/api-contract.md) | Актуальний контракт `API-01`–`API-11` |
