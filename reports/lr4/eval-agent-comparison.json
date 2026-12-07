@@ -1,0 +1,140 @@
+{
+  "note": "Парне порівняння базового та агентного режимів на 2 контрольних прикладах із сценарним MockLLM (4 записи). Автономний вибір дій реальної LLM: N/A.",
+  "real_llm_autonomous_action_choice": "N/A",
+  "lookup_card_id": "C-08",
+  "lookup_card_rule_quote": "Обирай категорію 8 (Продукти для приготування страв) для готових соусів, приправ, спецій, кулінарних сумішей та кокосового молока для приготування страв (наприклад, карі або соусів). Свіжі овочі (2), м’ясо (4) та крупи (6) зберігають свої окремі категорії.",
+  "prompt_checks": {
+    "prompts_count": 2,
+    "card_text_absent_in_first_prompt": true,
+    "card_id_present_in_second_prompt": true,
+    "card_text_present_in_second_prompt": true
+  },
+  "records": [
+    {
+      "id": "TEST-09",
+      "input_name": "Груші стиглі",
+      "mode": "basic",
+      "provider": "mock",
+      "status": "suggested",
+      "category_id": 3,
+      "category_name": "Фрукти",
+      "reason": "Груші належать до свіжих фруктів.",
+      "source": "mock",
+      "actions": [],
+      "retrieved_card_ids": [
+        "C-03"
+      ],
+      "provider_calls": 1,
+      "fallback_used": false,
+      "error_code": null,
+      "needs_review": true,
+      "latency_ms": 0.45,
+      "db_unchanged": true
+    },
+    {
+      "id": "TEST-09",
+      "input_name": "Груші стиглі",
+      "mode": "agent",
+      "provider": "mock",
+      "status": "suggested",
+      "category_id": 3,
+      "category_name": "Фрукти",
+      "reason": "Груші належать до свіжих фруктів.",
+      "source": "mock",
+      "actions": [
+        "finish"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 1,
+      "fallback_used": false,
+      "error_code": null,
+      "needs_review": true,
+      "latency_ms": 0.876,
+      "db_unchanged": true
+    },
+    {
+      "id": "TEST-32",
+      "input_name": "Кулінарні вершки з кокоса для тушкування",
+      "mode": "basic",
+      "provider": "mock",
+      "status": "suggested",
+      "category_id": 8,
+      "category_name": "Продукти для приготування страв",
+      "reason": "За карткою C-08 кулінарні кокосові продукти для приготування страв належать до категорії 8.",
+      "source": "mock",
+      "actions": [],
+      "retrieved_card_ids": [
+        "C-01",
+        "C-08"
+      ],
+      "provider_calls": 1,
+      "fallback_used": false,
+      "error_code": null,
+      "needs_review": true,
+      "latency_ms": 0.511,
+      "db_unchanged": true
+    },
+    {
+      "id": "TEST-32",
+      "input_name": "Кулінарні вершки з кокоса для тушкування",
+      "mode": "agent",
+      "provider": "mock",
+      "status": "suggested",
+      "category_id": 8,
+      "category_name": "Продукти для приготування страв",
+      "reason": "За карткою C-08 кулінарні кокосові продукти для приготування страв належать до категорії 8.",
+      "source": "mock",
+      "actions": [
+        "lookup_card",
+        "finish"
+      ],
+      "retrieved_card_ids": [
+        "C-08"
+      ],
+      "provider_calls": 2,
+      "fallback_used": false,
+      "error_code": null,
+      "needs_review": true,
+      "latency_ms": 1.183,
+      "db_unchanged": true
+    }
+  ],
+  "guardrail_checks": [
+    {
+      "check": "second_lookup_rejected_no_third_call",
+      "provider_calls": 2,
+      "expected_calls": 2,
+      "fallback_used": true,
+      "error_code": "invalid_output",
+      "expected_error_code": "invalid_output",
+      "passed": true
+    },
+    {
+      "check": "arbitrary_action_rejected",
+      "provider_calls": 1,
+      "expected_calls": 1,
+      "fallback_used": true,
+      "error_code": "invalid_output",
+      "expected_error_code": "invalid_output",
+      "passed": true
+    },
+    {
+      "check": "arbitrary_file_path_card_id_rejected",
+      "provider_calls": 1,
+      "expected_calls": 1,
+      "fallback_used": true,
+      "error_code": "invalid_output",
+      "expected_error_code": "invalid_output",
+      "passed": true
+    },
+    {
+      "check": "timeout_after_card_lookup_fallback",
+      "provider_calls": 2,
+      "expected_calls": 2,
+      "fallback_used": true,
+      "error_code": "timeout",
+      "expected_error_code": "timeout",
+      "passed": true
+    }
+  ]
+}

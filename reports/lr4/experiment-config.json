@@ -1,0 +1,26 @@
+{
+  "timestamp_utc": "2026-12-07T16:19:19Z",
+  "prompt_version": "v1",
+  "timing_runs": 3,
+  "test_examples_count": 40,
+  "ambiguous_examples_count": 5,
+  "real_llm_executed": false,
+  "real_llm_quality_metrics": "N/A",
+  "real_llm_reason": "Реальна LLM (Ollama / зовнішній API) не запускалася за умовами експерименту; усі 100 балів відтворено локально з RuleBasedClassifier та сценарним MockLLM.",
+  "frozen_component_sha256": {
+    "app/recommendations/classifier.py": "92b46c4fde6bceb1f6124417731c65197e4b29b28419b3cf52d03835774288e0",
+    "data/category_cards.json": "f0dbcb4468d0da307e157400cf89bc254c541f254b3b59f9d6d6f806d7a1a2e7",
+    "data/recommendations-dev.jsonl": "aa96ba243e4e0b230365f3b25867e8a720e7fd9fbb578aa7a439d40ce90f980d",
+    "app/recommendations/retriever.py": "16913e0862fb188e18e5a341efbde0990f468402defcbd79683e5bded1b6643c",
+    "app/recommendations/prompts.py": "965ad6e18a89c2eb9c16747d17478abe5ab0d28a6df81ce9d8b6f2eb44ac1afc",
+    "app/recommendations/providers.py": "e894c30a8854a73c23389e10ceac6e4187ffccd715a79c1827d2f655b553885d",
+    "app/recommendations/agent.py": "fcda7d866490edcfcdb701e7c9f7ed503c5b24809e2e34cb58b9e3cfcd26307e",
+    "app/recommendations/config.py": "798c98de2c105d124df54f88b2e1f9244d87fc0bb18df367ad1b35b0d5f9d3e0",
+    "app/recommendations/schemas.py": "6ac6d082df6646cda32d5162fe052930a95b4e2d57012f90e3da2ceb1cde3ef0",
+    "app/recommendations/cards.py": "603aef0cced66d78ab8c5c6e181c08f36710b19b0acadfff23b95fb0ac35a7ef",
+    "app/recommendations/service.py": "d871ac2d18506e23bc8e15984a31b793f554d40e4ce926e2f61eb2e98c5bd81c",
+    "app/main.py": "0bc8a47ed8858843290722db9da608e6a596dbad92c4c64e21b4aebf19fcf009",
+    "data/recommendations-test.jsonl": "132c7520590e02a5ea732b44c07ca03b8fb7f4004ab9f38266aef6153f428722",
+    "data/recommendations-ambiguous.jsonl": "43e366fdc60dc6422b25c2bcb9e606f7ef50d06aca7da98339deae7f1a1450e8"
+  }
+}
