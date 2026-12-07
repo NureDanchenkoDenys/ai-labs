@@ -181,7 +181,7 @@ def test_evaluator_never_passes_expected_labels_to_provider() -> None:
             expected_status="suggested",
         )
     ]
-    records, _ = evaluate_service_on_examples(
+    records, _, _ = evaluate_service_on_examples(
         service,
         examples,
         run_id="leak-check",
@@ -231,6 +231,7 @@ def test_run_evaluation_end_to_end_on_synthetic_mini_dataset(tmp_path: Path) -> 
         "experiment-config.json",
         "eval-baseline-test.jsonl",
         "eval-baseline-ambiguous.jsonl",
+        "eval-latency-samples.jsonl",
         "eval-metrics.json",
         "eval-injection-a1-a4.json",
         "eval-injection-a1-a4.csv",
@@ -241,3 +242,63 @@ def test_run_evaluation_end_to_end_on_synthetic_mini_dataset(tmp_path: Path) -> 
     )
     for filename in expected_files:
         assert (out_dir / filename).exists(), f"Missing {filename}"
+
+    # M5: повторний запуск у ту саму директорію без --overwrite зупиняється безпечно
+    with pytest.raises(FileExistsError):
+        run_evaluation(
+            test_path=mini_test,
+            ambiguous_path=mini_amb,
+            output_dir=out_dir,
+            timing_runs=2,
+            validate_standard_sizes=False,
+        )
+
+    # M5 & L5: у маніфесті SHA-256 хешуються фактичні входи, __init__.py та сам скрипт
+    exp_cfg = json.loads((out_dir / "experiment-config.json").read_text(encoding="utf-8"))
+    hashes = exp_cfg["frozen_component_sha256"]
+    assert "app/recommendations/__init__.py" in hashes
+    assert "scripts/evaluate_recommendations.py" in hashes
+    assert "<external>/mini-test.jsonl" in hashes
+    assert "<external>/mini-amb.jsonl" in hashes
+    assert "100 балів" not in exp_cfg["real_llm_reason"]
+
+    # M6: усі 6 вимірів (2*2 test + 2*1 amb) збережені окремо в eval-latency-samples.jsonl
+    samples = [
+        json.loads(line)
+        for line in (out_dir / "eval-latency-samples.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip()
+    ]
+    assert len(samples) == 6
+    assert {s["repeat"] for s in samples} == {1, 2}
+
+
+def test_l3_raw_valid_rate_counts_per_step_for_two_step_agent() -> None:
+    """L3: для двокрокового агента raw_valid_rate рахує валідність кожного кроку окремо."""
+    records = [
+        {
+            "expected_category_id": 8,
+            "predicted_status": "suggested",
+            "predicted_category_id": 8,
+            "selected_card_ids": ["C-08"],
+            "fallback_used": False,
+            "provider_calls": 2,
+            "raw_valid": True,
+            "raw_valid_steps": [True, True],
+        },
+        {
+            "expected_category_id": 3,
+            "predicted_status": "suggested",
+            "predicted_category_id": 3,
+            "selected_card_ids": ["C-03"],
+            "fallback_used": True,
+            "provider_calls": 2,
+            "raw_valid": False,
+            "raw_valid_steps": [True, False],
+        },
+    ]
+    metrics = compute_classification_metrics(records, category_ids=(3, 8))
+    assert metrics["provider_calls_total"] == 4
+    assert metrics["raw_valid_count"] == 3
+    assert metrics["raw_valid_rate"] == 0.75

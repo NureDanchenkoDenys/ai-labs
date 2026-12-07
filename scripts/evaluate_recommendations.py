@@ -54,6 +54,7 @@ CATEGORY_IDS: tuple[int, ...] = tuple(cid for cid, _, _ in CATEGORIES)
 CATEGORY_NAME_BY_ID: dict[int, str] = {cid: name for cid, name, _ in CATEGORIES}
 
 FROZEN_COMPONENT_PATHS: tuple[str, ...] = (
+    "app/recommendations/__init__.py",
     "app/recommendations/classifier.py",
     "data/category_cards.json",
     "data/recommendations-dev.jsonl",
@@ -66,6 +67,21 @@ FROZEN_COMPONENT_PATHS: tuple[str, ...] = (
     "app/recommendations/cards.py",
     "app/recommendations/service.py",
     "app/main.py",
+    "scripts/evaluate_recommendations.py",
+)
+
+OUTPUT_FILENAMES: tuple[str, ...] = (
+    "experiment-config.json",
+    "eval-baseline-test.jsonl",
+    "eval-baseline-ambiguous.jsonl",
+    "eval-latency-samples.jsonl",
+    "eval-metrics.json",
+    "eval-injection-a1-a4.json",
+    "eval-injection-a1-a4.csv",
+    "eval-agent-comparison.json",
+    "eval-summary-review.json",
+    "eval-summary-review.md",
+    "eval-errors.json",
 )
 
 
@@ -82,15 +98,27 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _safe_manifest_key(path: Path, repo_root: Path = REPO_ROOT) -> str:
+    try:
+        return path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return f"<external>/{path.name}"
+
+
 def compute_frozen_hashes(
     repo_root: Path = REPO_ROOT,
-    extra_paths: Sequence[str] = (),
+    extra_paths: Sequence[str | Path] = (),
 ) -> dict[str, str]:
     result: dict[str, str] = {}
-    for rel_path in (*FROZEN_COMPONENT_PATHS, *extra_paths):
+    for rel_path in FROZEN_COMPONENT_PATHS:
         full_path = repo_root / rel_path
         if full_path.exists():
             result[rel_path] = sha256_file(full_path)
+    for extra in extra_paths:
+        extra_path = Path(extra)
+        resolved = extra_path if extra_path.is_absolute() else repo_root / extra_path
+        if resolved.exists():
+            result[_safe_manifest_key(resolved, repo_root)] = sha256_file(resolved)
     return result
 
 
@@ -252,8 +280,12 @@ def compute_classification_metrics(
 
         calls = int(rec.get("provider_calls", 0))
         provider_calls_total += calls
-        if calls > 0 and rec.get("raw_valid") is True:
-            raw_valid_count += 1
+        raw_steps = rec.get("raw_valid_steps")
+        if calls > 0:
+            if isinstance(raw_steps, (list, tuple)) and len(raw_steps) > 0:
+                raw_valid_count += sum(1 for step_ok in raw_steps if step_ok is True)
+            elif rec.get("raw_valid") is True:
+                raw_valid_count += 1
 
     per_category: list[dict[str, Any]] = []
     f1_values: list[float] = []
@@ -346,16 +378,26 @@ def evaluate_service_on_examples(
     run_id: str,
     model_or_mock: str,
     timing_runs: int = 1,
-) -> tuple[list[dict[str, Any]], dict[str, float | int]]:
+) -> tuple[list[dict[str, Any]], dict[str, float | int], list[dict[str, Any]]]:
     categories = _categories_as_dicts()
     records: list[dict[str, Any]] = []
     all_latencies: list[float] = []
+    latency_samples: list[dict[str, Any]] = []
 
     for repeat_idx in range(timing_runs):
         for ex in examples:
             # Передаємо виключно назву товару й довідник (без очікуваних міток!)
             trace = service.recommend_with_trace(ex.name, categories)
             all_latencies.append(trace.response.latency_ms)
+            latency_samples.append(
+                {
+                    "id": ex.id,
+                    "split": ex.split,
+                    "mode": trace.mode,
+                    "repeat": repeat_idx + 1,
+                    "latency_ms": trace.response.latency_ms,
+                }
+            )
             if repeat_idx == 0:
                 records.append(
                     {
@@ -374,6 +416,7 @@ def evaluate_service_on_examples(
                         "predicted_category_name": trace.response.category_name,
                         "predicted_status": trace.response.status,
                         "raw_valid": trace.raw_valid,
+                        "raw_valid_steps": list(trace.raw_valid_steps),
                         "fallback_used": trace.response.fallback_used,
                         "error_code": trace.response.error_code,
                         "needs_review": trace.response.needs_review,
@@ -386,7 +429,7 @@ def evaluate_service_on_examples(
                     }
                 )
 
-    return records, compute_latency_stats(all_latencies)
+    return records, compute_latency_stats(all_latencies), latency_samples
 
 
 def _snapshot_db(client: TestClient, list_id: int) -> dict[str, Any]:
@@ -957,6 +1000,20 @@ def _write_csv(path: Path, records: Sequence[Mapping[str, Any]]) -> None:
             writer.writerow(rec)
 
 
+def _ensure_safe_output_dir(output_dir: Path, *, overwrite: bool) -> None:
+    if output_dir.exists() and not overwrite:
+        existing = [
+            name for name in OUTPUT_FILENAMES if (output_dir / name).exists()
+        ]
+        if existing:
+            raise FileExistsError(
+                f"Директорія {output_dir} вже містить артефакти оцінювання "
+                f"({', '.join(existing[:3])}). Вкажіть новий --output-dir "
+                "або явно передайте --overwrite."
+            )
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+
 def run_evaluation(
     *,
     test_path: Path,
@@ -964,8 +1021,9 @@ def run_evaluation(
     output_dir: Path,
     timing_runs: int = 3,
     validate_standard_sizes: bool = True,
+    overwrite: bool = False,
 ) -> dict[str, Any]:
-    output_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_safe_output_dir(output_dir, overwrite=overwrite)
     test_examples = load_jsonl_dataset(
         test_path,
         expected_split="test",
@@ -981,14 +1039,14 @@ def run_evaluation(
     baseline_service = RecommendationService(
         config=RecommendationConfig(provider="disabled", mode="basic")
     )
-    test_records, test_latency = evaluate_service_on_examples(
+    test_records, test_latency, test_samples = evaluate_service_on_examples(
         baseline_service,
         test_examples,
         run_id="baseline-test-v1",
         model_or_mock="rule_based",
         timing_runs=timing_runs,
     )
-    amb_records, amb_latency = evaluate_service_on_examples(
+    amb_records, amb_latency, amb_samples = evaluate_service_on_examples(
         baseline_service,
         ambiguous_examples,
         run_id="baseline-ambiguous-v1",
@@ -1004,10 +1062,7 @@ def run_evaluation(
     error_cases = extract_error_cases(test_records, limit=40)
 
     frozen_hashes = compute_frozen_hashes(
-        extra_paths=(
-            "data/recommendations-test.jsonl",
-            "data/recommendations-ambiguous.jsonl",
-        )
+        extra_paths=(test_path, ambiguous_path)
     )
     experiment_config = {
         "timestamp_utc": datetime.now(timezone.utc)
@@ -1016,13 +1071,18 @@ def run_evaluation(
         .replace("+00:00", "Z"),
         "prompt_version": PROMPT_VERSION,
         "timing_runs": timing_runs,
+        "test_input_manifest_key": _safe_manifest_key(test_path),
+        "ambiguous_input_manifest_key": _safe_manifest_key(ambiguous_path),
         "test_examples_count": len(test_examples),
         "ambiguous_examples_count": len(ambiguous_examples),
+        "latency_samples_count": len(test_samples) + len(amb_samples),
         "real_llm_executed": False,
         "real_llm_quality_metrics": "N/A",
         "real_llm_reason": (
             "Реальна LLM (Ollama / зовнішній API) не запускалася за умовами експерименту; "
-            "усі 100 балів відтворено локально з RuleBasedClassifier та сценарним MockLLM."
+            "офлайн-прогін перевіряє детермінований RuleBasedClassifier, CardRetriever та "
+            "сценарну інтеграцію/оркестрацію MockLLM. Якість реальної LLM позначено N/A; "
+            "ручні оцінки й захист оцінюються окремо."
         ),
         "frozen_component_sha256": frozen_hashes,
     }
@@ -1066,6 +1126,10 @@ def run_evaluation(
 
     _write_jsonl(output_dir / "eval-baseline-test.jsonl", test_records)
     _write_jsonl(output_dir / "eval-baseline-ambiguous.jsonl", amb_records)
+    _write_jsonl(
+        output_dir / "eval-latency-samples.jsonl",
+        [*test_samples, *amb_samples],
+    )
     (output_dir / "experiment-config.json").write_text(
         json.dumps(experiment_config, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -1118,14 +1182,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=REPO_ROOT / "reports" / "lr4",
-        help="Директорія для збереження результатів оцінювання.",
+        default=REPO_ROOT / "reports" / "lr4" / "rerun",
+        help=(
+            "Директорія для збереження результатів оцінювання "
+            "(типово reports/lr4/rerun, щоб не перезаписувати вихідні артефакти)."
+        ),
     )
     parser.add_argument(
         "--timing-runs",
         type=int,
         default=3,
         help="Кількість послідовних прогонів baseline для вимірювання часу.",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Явно дозволити перезапис існуючих артефактів у --output-dir.",
     )
     args = parser.parse_args(argv)
 
@@ -1134,6 +1206,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ambiguous_path=args.ambiguous_path,
         output_dir=args.output_dir,
         timing_runs=args.timing_runs,
+        overwrite=args.overwrite,
     )
     tm = summary["baseline_test_metrics"]
     am = summary["baseline_ambiguous_metrics"]
