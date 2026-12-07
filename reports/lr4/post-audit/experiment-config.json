@@ -1,0 +1,31 @@
+{
+  "timestamp_utc": "2026-12-07T17:01:13Z",
+  "prompt_version": "v1",
+  "timing_runs": 3,
+  "test_input_manifest_key": "data/recommendations-test.jsonl",
+  "ambiguous_input_manifest_key": "data/recommendations-ambiguous.jsonl",
+  "test_examples_count": 40,
+  "ambiguous_examples_count": 5,
+  "latency_samples_count": 135,
+  "real_llm_executed": false,
+  "real_llm_quality_metrics": "N/A",
+  "real_llm_reason": "Реальна LLM (Ollama / зовнішній API) не запускалася за умовами експерименту; офлайн-прогін перевіряє детермінований RuleBasedClassifier, CardRetriever та сценарну інтеграцію/оркестрацію MockLLM. Якість реальної LLM позначено N/A; ручні оцінки й захист оцінюються окремо.",
+  "frozen_component_sha256": {
+    "app/recommendations/__init__.py": "4e9e567753eee9c3dacd827f0c9950dff7cddf93e62d4a17889eb64eb7dea2c8",
+    "app/recommendations/classifier.py": "92b46c4fde6bceb1f6124417731c65197e4b29b28419b3cf52d03835774288e0",
+    "data/category_cards.json": "f0dbcb4468d0da307e157400cf89bc254c541f254b3b59f9d6d6f806d7a1a2e7",
+    "data/recommendations-dev.jsonl": "aa96ba243e4e0b230365f3b25867e8a720e7fd9fbb578aa7a439d40ce90f980d",
+    "app/recommendations/retriever.py": "16913e0862fb188e18e5a341efbde0990f468402defcbd79683e5bded1b6643c",
+    "app/recommendations/prompts.py": "965ad6e18a89c2eb9c16747d17478abe5ab0d28a6df81ce9d8b6f2eb44ac1afc",
+    "app/recommendations/providers.py": "859678bf3fdf6498f1b882d8631560f4cf35b7036f0915c95a05566cbc1e3d22",
+    "app/recommendations/agent.py": "0f6d047674d32a8926aa0387aa2164c6d9221eb174520bcd51508e050e46a8e5",
+    "app/recommendations/config.py": "993bc3f894619ed98db63ad0fc6aaf020a92cee29389cc7bba83adebac0ad1a0",
+    "app/recommendations/schemas.py": "8f1075f5a26beb5d4b7b49b6cf9ab47c6f903b3ee097228b8618740edd904ad2",
+    "app/recommendations/cards.py": "603aef0cced66d78ab8c5c6e181c08f36710b19b0acadfff23b95fb0ac35a7ef",
+    "app/recommendations/service.py": "95a9b5b22fd53adf5afc6e240dbf30b8207f61195212eac7bf65751cca2c437b",
+    "app/main.py": "7b469812c10aa9ea8515f083079fb414e7f7c1bd32cd4e2cf3d3c96dddd1f1ff",
+    "scripts/evaluate_recommendations.py": "fd310e712bd1320f08eeca8e752e176b5f391b6616eb3f56238d89f572eaf933",
+    "data/recommendations-test.jsonl": "132c7520590e02a5ea732b44c07ca03b8fb7f4004ab9f38266aef6153f428722",
+    "data/recommendations-ambiguous.jsonl": "43e366fdc60dc6422b25c2bcb9e606f7ef50d06aca7da98339deae7f1a1450e8"
+  }
+}

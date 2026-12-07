@@ -1,0 +1,13 @@
+# Post-audit reproduction of frozen commit d9406c772d3133c326b3d453bbf82e489c27d16f
+# Executed at UTC: 2026-12-07T17:01:45Z (not a historical pre-test log)
+........................................................................ [ 30%]
+........................................................................ [ 60%]
+........................................................................ [ 90%]
+......................                                                   [100%]
+============================== warnings summary ===============================
+..\..\..\..\..\source\repos\ai-labs\.venv\Lib\site-packages\fastapi\testclient.py:1
+  .venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+238 passed, 1 warning in 7.99s
