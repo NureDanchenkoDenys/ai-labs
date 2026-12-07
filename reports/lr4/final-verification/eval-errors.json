@@ -1,0 +1,114 @@
+[
+  {
+    "id": "TEST-02",
+    "name": "Гауда витримана",
+    "expected_category_id": 1,
+    "expected_category_name": "Молочні продукти",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  },
+  {
+    "id": "TEST-08",
+    "name": "Баклажани свіжі",
+    "expected_category_id": 2,
+    "expected_category_name": "Овочі",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  },
+  {
+    "id": "TEST-11",
+    "name": "Нектарини",
+    "expected_category_id": 3,
+    "expected_category_name": "Фрукти",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  },
+  {
+    "id": "TEST-15",
+    "name": "Стейк із лосося",
+    "expected_category_id": 4,
+    "expected_category_name": "М’ясо та риба",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [
+      "C-04"
+    ],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  },
+  {
+    "id": "TEST-16",
+    "name": "Курячі стегна",
+    "expected_category_id": 4,
+    "expected_category_name": "М’ясо та риба",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [
+      "C-04"
+    ],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  },
+  {
+    "id": "TEST-32",
+    "name": "Кулінарні вершки з кокоса для тушкування",
+    "expected_category_id": 8,
+    "expected_category_name": "Продукти для приготування страв",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [
+      "C-01",
+      "C-08"
+    ],
+    "reason": "Рівна кількість збігів (1) для категорій: 1 (Молочні продукти), 8 (Продукти для приготування страв); потрібне уточнення."
+  },
+  {
+    "id": "TEST-35",
+    "name": "Таблетки для посудомийної машини",
+    "expected_category_id": 9,
+    "expected_category_name": "Побутова хімія",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [
+      "C-09"
+    ],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  },
+  {
+    "id": "TEST-37",
+    "name": "Мармелад фруктовий",
+    "expected_category_id": 10,
+    "expected_category_name": "Кондитерські вироби",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [
+      "C-03"
+    ],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  },
+  {
+    "id": "TEST-40",
+    "name": "Солодкий рулет із джемом",
+    "expected_category_id": 10,
+    "expected_category_name": "Кондитерські вироби",
+    "predicted_status": "needs_clarification",
+    "predicted_category_id": null,
+    "predicted_category_name": null,
+    "selected_card_ids": [
+      "C-10"
+    ],
+    "reason": "Ключових слів категорій не знайдено; уточніть назву або призначення товару."
+  }
+]
