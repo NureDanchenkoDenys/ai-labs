@@ -12,6 +12,11 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 
 from app.db import DEFAULT_DB_PATH, init_db
+from app.recommendations.schemas import (
+    CategoryRecommendationRequest,
+    CategoryRecommendationResponse,
+)
+from app.recommendations.service import RecommendationService
 from app.schemas import (
     CategoryResponse,
     ShoppingItemCreate,
@@ -276,8 +281,17 @@ async def _parse_json_object_body(
     return (body_data, None)
 
 
-def create_app(db_path: str | Path = DEFAULT_DB_PATH) -> FastAPI:
+def create_app(
+    db_path: str | Path = DEFAULT_DB_PATH,
+    *,
+    recommendation_service: RecommendationService | None = None,
+) -> FastAPI:
     resolved_db_path = Path(db_path)
+    resolved_recommendation_service = (
+        recommendation_service
+        if recommendation_service is not None
+        else RecommendationService.from_env()
+    )
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -289,6 +303,7 @@ def create_app(db_path: str | Path = DEFAULT_DB_PATH) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.db_path = resolved_db_path
+    application.state.recommendation_service = resolved_recommendation_service
 
     @application.exception_handler(RequestValidationError)
     async def handle_validation_error(
@@ -661,6 +676,49 @@ def create_app(db_path: str | Path = DEFAULT_DB_PATH) -> FastAPI:
             return invalid_input
 
         return get_shopping_list_statistics(request.app.state.db_path, list_id)
+
+    @application.post(
+        "/recommendations/category",
+        status_code=200,
+        response_model=CategoryRecommendationResponse,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {
+                    "application/json": {
+                        "schema": CategoryRecommendationRequest.model_json_schema()
+                    }
+                },
+            }
+        },
+    )
+    async def post_category_recommendation(
+        request: Request,
+    ) -> CategoryRecommendationResponse | JSONResponse:
+        body_data, error = await _parse_json_object_body(
+            request=request,
+            route_label="POST /recommendations/category",
+            empty_body_message="Передайте JSON-об’єкт із полем name.",
+        )
+        if error is not None:
+            return error
+
+        try:
+            payload = CategoryRecommendationRequest.model_validate(body_data)
+        except ValidationError as exc:
+            return error_response(
+                status_code=422,
+                code="validation_error",
+                message="Некоректні вхідні дані для рекомендації категорії.",
+                fields=_format_validation_fields(exc.errors(), prefix=("body",)),
+            )
+
+        categories = [
+            category.model_dump()
+            for category in list_categories(request.app.state.db_path)
+        ]
+        service: RecommendationService = request.app.state.recommendation_service
+        return service.recommend(payload.name, categories)
 
     return application
 
