@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import Mapping, Sequence
+import threading
+from collections.abc import Callable, Mapping, Sequence
 from time import perf_counter
 from typing import Any
 
@@ -235,10 +236,13 @@ class RecommendationService:
         json_schema: dict[str, Any] | None,
         sent_card_ids_target: list[str],
         card_ids_in_prompt: tuple[str, ...],
+        on_call_started: Callable[[], None] | None = None,
     ) -> str:
         provider = self._check_provider_ready()
         agenerate = getattr(provider, "agenerate", None)
         if callable(agenerate):
+            if on_call_started is not None:
+                on_call_started()
             try:
                 raw = await agenerate(prompt, json_schema=json_schema)
             except ProviderBudgetExceededError:
@@ -249,17 +253,29 @@ class RecommendationService:
             _append_unique(sent_card_ids_target, card_ids_in_prompt)
             return str(raw)
 
-        _append_unique(sent_card_ids_target, card_ids_in_prompt)
+        # Для синхронних сторонніх провайдерів (через executor): фіксуємо
+        # фактичний старт виклику та retrieved_card_ids лише після початку
+        # виконання в робочому потоці, а не під час очікування в черзі executor (M1).
+        cancelled_before_start = threading.Event()
+        started_lock = threading.Lock()
+
+        def _run_sync_provider() -> str:
+            with started_lock:
+                if cancelled_before_start.is_set():
+                    raise TimeoutError("Виклик скасовано до фактичного початку обробки.")
+                if on_call_started is not None:
+                    on_call_started()
+                _append_unique(sent_card_ids_target, card_ids_in_prompt)
+            return provider.generate(prompt, json_schema=json_schema)
+
         try:
             return await asyncio.wait_for(
-                asyncio.to_thread(
-                    provider.generate,
-                    prompt,
-                    json_schema=json_schema,
-                ),
+                asyncio.to_thread(_run_sync_provider),
                 timeout=self._config.llm_timeout_seconds,
             )
         except (TimeoutError, asyncio.TimeoutError) as exc:
+            with started_lock:
+                cancelled_before_start.set()
             raise TimeoutError("Перевищено дедлайн виклику провайдера.") from exc
 
     def _disabled_trace(
@@ -524,11 +540,15 @@ class RecommendationService:
             selected_cards=selected_cards,
         )
         retrieved_card_ids: list[str] = []
-        provider_calls = 1
+        provider_calls = 0
         raw_outputs: list[str] = []
         error_code: RecommendationErrorCode | None = None
         suggestion: ProviderSuggestion | None = None
         raw_valid = False
+
+        def _mark_started() -> None:
+            nonlocal provider_calls
+            provider_calls += 1
 
         try:
             raw = await self._invoke_provider_async(
@@ -536,6 +556,7 @@ class RecommendationService:
                 ProviderSuggestion.model_json_schema(),
                 retrieved_card_ids,
                 selected_card_ids,
+                on_call_started=_mark_started,
             )
             if isinstance(raw, str):
                 raw_outputs.append(raw)
@@ -710,12 +731,15 @@ class RecommendationService:
             json_schema: dict[str, Any] | None,
             card_ids_in_prompt: tuple[str, ...],
         ) -> str:
-            state.provider_calls += 1
+            def _mark_started() -> None:
+                state.provider_calls += 1
+
             raw = await self._invoke_provider_async(
                 prompt,
                 json_schema,
                 state.retrieved_card_ids,
                 card_ids_in_prompt,
+                on_call_started=_mark_started,
             )
             if isinstance(raw, str):
                 state.raw_outputs.append(raw)

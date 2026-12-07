@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
+import httpx
+
 ProviderKind = Literal["disabled", "mock", "llm"]
 AlgorithmMode = Literal["basic", "agent"]
 
@@ -54,7 +56,13 @@ def validate_llm_base_url(
     allow_remote: bool = False,
     api_key: str | None = None,
 ) -> str:
+    del api_key  # Для віддалених хостів HTTPS обов’язковий незалежно від наявності ключа (M4).
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in base_url):
+        raise ValueError("LLM_BASE_URL містить недопустимі керівні символи.")
     cleaned = base_url.strip()
+    if not cleaned or any(ch.isspace() for ch in cleaned):
+        raise ValueError("LLM_BASE_URL містить недопустимі пробільні символи.")
+
     parsed = urlparse(cleaned)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError(
@@ -62,6 +70,17 @@ def validate_llm_base_url(
         )
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("LLM_BASE_URL не повинен містити облікові дані в URL.")
+    if parsed.params or parsed.query or parsed.fragment:
+        raise ValueError(
+            "LLM_BASE_URL не повинен містити параметрів, query-рядка або фрагмента."
+        )
+
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("LLM_BASE_URL містить некоректний номер порту.") from exc
+    if port is not None and not (1 <= port <= 65535):
+        raise ValueError("Порт у LLM_BASE_URL має бути в межах 1..65535.")
 
     host = parsed.hostname.lower()
     is_loopback = host in _LOOPBACK_HOSTS
@@ -70,11 +89,18 @@ def validate_llm_base_url(
             "Віддалений LLM_BASE_URL заборонено за замовчуванням; "
             "дозволено лише loopback (127.0.0.1, localhost, ::1) або явний LLM_ALLOW_REMOTE=true."
         )
-    if not is_loopback and api_key and parsed.scheme != "https":
+    if not is_loopback and parsed.scheme != "https":
         raise ValueError(
-            "Передавання LLM_API_KEY на віддалений хост дозволено лише через https://."
+            "Для дозволених віддалених підключень LLM_BASE_URL обов’язковий https://."
         )
-    return cleaned.rstrip("/")
+
+    normalized = cleaned.rstrip("/")
+    try:
+        httpx.URL(normalized)
+        httpx.URL(f"{normalized}/api/generate")
+    except httpx.InvalidURL as exc:
+        raise ValueError("LLM_BASE_URL не формує коректний маршрут Ollama.") from exc
+    return normalized
 
 
 def _parse_bool_env(name: str, default: bool = False) -> bool:

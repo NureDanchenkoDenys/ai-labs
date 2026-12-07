@@ -24,6 +24,7 @@ from app.recommendations.config import (
 )
 from app.recommendations.providers import (
     CallBudget,
+    ExperimentBudgetContext,
     MockLLM,
     OllamaProvider,
     ProviderBudgetExceededError,
@@ -73,6 +74,7 @@ __all__ = [
     "CategoryCard",
     "CategoryRecommendationRequest",
     "CategoryRecommendationResponse",
+    "ExperimentBudgetContext",
     "FinishAction",
     "MockLLM",
     "OllamaProvider",
