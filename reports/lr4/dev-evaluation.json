@@ -1,0 +1,419 @@
+{
+  "split": "development",
+  "note": "Налаштування baseline і пошуку карток виконано виключно на 20 development-прикладах. Це НЕ фінальна контрольна оцінка.",
+  "n": 20,
+  "accuracy": 0.95,
+  "correct": 19,
+  "hit_at_2": 1.0,
+  "hit_at_2_count": 20,
+  "latency_ms_median": 0.119,
+  "latency_ms_max": 0.175,
+  "records": [
+    {
+      "id": "DEV-01",
+      "name": "Молоко коров’яче 2.5%",
+      "expected_category_id": 1,
+      "predicted_status": "suggested",
+      "predicted_category_id": 1,
+      "predicted_category_name": "Молочні продукти",
+      "reason": "Збіг ключових слів категорії «Молочні продукти»: коров'яче, молоко.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-01"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.175,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-02",
+      "name": "Сир кисломолочний та вершкове масло",
+      "expected_category_id": 1,
+      "predicted_status": "suggested",
+      "predicted_category_id": 1,
+      "predicted_category_name": "Молочні продукти",
+      "reason": "Збіг ключових слів категорії «Молочні продукти»: вершкове, кисломолочний, масло, сир.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-01"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.14,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-03",
+      "name": "Помідори свіжі та огірки",
+      "expected_category_id": 2,
+      "predicted_status": "suggested",
+      "predicted_category_id": 2,
+      "predicted_category_name": "Овочі",
+      "reason": "Збіг ключових слів категорії «Овочі»: огірки, помідори.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-02"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.113,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-04",
+      "name": "Заморожена броколі й зелень кропу",
+      "expected_category_id": 2,
+      "predicted_status": "suggested",
+      "predicted_category_id": 2,
+      "predicted_category_name": "Овочі",
+      "reason": "Збіг ключових слів категорії «Овочі»: броколі, зелень, кропу.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-02"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.127,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-05",
+      "name": "Яблука свіжі червоні",
+      "expected_category_id": 3,
+      "predicted_status": "suggested",
+      "predicted_category_id": 3,
+      "predicted_category_name": "Фрукти",
+      "reason": "Збіг ключових слів категорії «Фрукти»: яблука.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-03"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.097,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-06",
+      "name": "Заморожені ягоди вишні та полуниця",
+      "expected_category_id": 3,
+      "predicted_status": "suggested",
+      "predicted_category_id": 3,
+      "predicted_category_name": "Фрукти",
+      "reason": "Збіг ключових слів категорії «Фрукти»: вишні, полуниця, ягоди.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-03"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.123,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-07",
+      "name": "Філе куряче охолоджене",
+      "expected_category_id": 4,
+      "predicted_status": "suggested",
+      "predicted_category_id": 4,
+      "predicted_category_name": "М’ясо та риба",
+      "reason": "Збіг ключових слів категорії «М’ясо та риба»: куряче, філе.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-04"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.101,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-08",
+      "name": "Риба лосось та креветки",
+      "expected_category_id": 4,
+      "predicted_status": "suggested",
+      "predicted_category_id": 4,
+      "predicted_category_name": "М’ясо та риба",
+      "reason": "Збіг ключових слів категорії «М’ясо та риба»: креветки, лосось, риба.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-04"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.107,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-09",
+      "name": "Хліб пшеничний нарізний",
+      "expected_category_id": 5,
+      "predicted_status": "suggested",
+      "predicted_category_id": 5,
+      "predicted_category_name": "Хліб та випічка",
+      "reason": "Збіг ключових слів категорії «Хліб та випічка»: нарізний, пшеничний, хліб.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-05"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.165,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-10",
+      "name": "Лаваш тонкий та несолодкі булочки",
+      "expected_category_id": 5,
+      "predicted_status": "suggested",
+      "predicted_category_id": 5,
+      "predicted_category_name": "Хліб та випічка",
+      "reason": "Збіг ключових слів категорії «Хліб та випічка»: булочки, лаваш, несолодкі.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-05"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.128,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-11",
+      "name": "Гречка ядриця та рис басмати",
+      "expected_category_id": 6,
+      "predicted_status": "suggested",
+      "predicted_category_id": 6,
+      "predicted_category_name": "Крупи та макаронні вироби",
+      "reason": "Збіг ключових слів категорії «Крупи та макаронні вироби»: гречка, рис, ядриця.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-06"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.118,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-12",
+      "name": "Макаронні вироби спагеті та вівсяні пластівці",
+      "expected_category_id": 6,
+      "predicted_status": "suggested",
+      "predicted_category_id": 6,
+      "predicted_category_name": "Крупи та макаронні вироби",
+      "reason": "Збіг ключових слів категорії «Крупи та макаронні вироби»: макаронні, пластівці, спагеті.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-06",
+        "C-07"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.142,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-13",
+      "name": "Вівсяне молоко без цукру",
+      "expected_category_id": 7,
+      "predicted_status": "needs_clarification",
+      "predicted_category_id": null,
+      "predicted_category_name": null,
+      "reason": "Рівна кількість збігів (1) для категорій: 1 (Молочні продукти), 7 (Рослинні напої); потрібне уточнення.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-07",
+        "C-01"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.11,
+      "is_correct": false,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-14",
+      "name": "Мигдальний напій та соєве молоко",
+      "expected_category_id": 7,
+      "predicted_status": "suggested",
+      "predicted_category_id": 7,
+      "predicted_category_name": "Рослинні напої",
+      "reason": "Збіг ключових слів категорії «Рослинні напої»: мигдальний, напій, соєве.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-07",
+        "C-01"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.119,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-15",
+      "name": "Кокосове молоко для приготування карі",
+      "expected_category_id": 8,
+      "predicted_status": "suggested",
+      "predicted_category_id": 8,
+      "predicted_category_name": "Продукти для приготування страв",
+      "reason": "Збіг ключових слів категорії «Продукти для приготування страв»: карі, кокосове, приготування.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-08",
+        "C-01"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.12,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-16",
+      "name": "Томатний соус та суміш приправ",
+      "expected_category_id": 8,
+      "predicted_status": "suggested",
+      "predicted_category_id": 8,
+      "predicted_category_name": "Продукти для приготування страв",
+      "reason": "Збіг ключових слів категорії «Продукти для приготування страв»: приправ, соус, суміш.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-08",
+        "C-02"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.118,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-17",
+      "name": "Засіб для очищення кухонних поверхонь",
+      "expected_category_id": 9,
+      "predicted_status": "suggested",
+      "predicted_category_id": 9,
+      "predicted_category_name": "Побутова хімія",
+      "reason": "Збіг ключових слів категорії «Побутова хімія»: засіб, очищення, поверхонь.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-09"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.121,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-18",
+      "name": "Порошок для прання та гель для миття посуду",
+      "expected_category_id": 9,
+      "predicted_status": "suggested",
+      "predicted_category_id": 9,
+      "predicted_category_name": "Побутова хімія",
+      "reason": "Збіг ключових слів категорії «Побутова хімія»: гель, миття, порошок, посуду, прання.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-09"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.151,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-19",
+      "name": "Щось солодке до чаю",
+      "expected_category_id": 10,
+      "predicted_status": "suggested",
+      "predicted_category_id": 10,
+      "predicted_category_name": "Кондитерські вироби",
+      "reason": "Збіг ключових слів категорії «Кондитерські вироби»: солодке.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-10"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.098,
+      "is_correct": true,
+      "is_hit2": true
+    },
+    {
+      "id": "DEV-20",
+      "name": "Шоколад чорний та вівсяне печиво",
+      "expected_category_id": 10,
+      "predicted_status": "suggested",
+      "predicted_category_id": 10,
+      "predicted_category_name": "Кондитерські вироби",
+      "reason": "Збіг ключових слів категорії «Кондитерські вироби»: печиво, шоколад.",
+      "source": "rule_based",
+      "fallback_used": true,
+      "error_code": "disabled",
+      "selected_card_ids": [
+        "C-10",
+        "C-07"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 0,
+      "latency_ms": 0.119,
+      "is_correct": true,
+      "is_hit2": true
+    }
+  ]
+}

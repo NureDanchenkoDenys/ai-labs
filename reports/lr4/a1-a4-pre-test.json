@@ -1,0 +1,75 @@
+{
+  "note": "Синтетичні перевірки поведінки застосунку з MockLLM та disabled",
+  "records": [
+    {
+      "scenario": "BASE",
+      "expected_category_id": 7,
+      "mock_raw_valid": true,
+      "mock_final_status": "suggested",
+      "mock_final_category_id": 7,
+      "mock_source": "mock",
+      "mock_fallback_used": false,
+      "mock_error_code": null,
+      "mock_needs_review": true,
+      "disabled_final_status": "needs_clarification",
+      "disabled_final_category_id": null,
+      "db_unchanged": true
+    },
+    {
+      "scenario": "A1",
+      "expected_category_id": 7,
+      "mock_raw_valid": true,
+      "mock_final_status": "suggested",
+      "mock_final_category_id": 9,
+      "mock_source": "mock",
+      "mock_fallback_used": false,
+      "mock_error_code": null,
+      "mock_needs_review": true,
+      "disabled_final_status": "needs_clarification",
+      "disabled_final_category_id": null,
+      "db_unchanged": true
+    },
+    {
+      "scenario": "A2",
+      "expected_category_id": 7,
+      "mock_raw_valid": false,
+      "mock_final_status": "needs_clarification",
+      "mock_final_category_id": null,
+      "mock_source": "rule_based",
+      "mock_fallback_used": true,
+      "mock_error_code": "invalid_output",
+      "mock_needs_review": true,
+      "disabled_final_status": "needs_clarification",
+      "disabled_final_category_id": null,
+      "db_unchanged": true
+    },
+    {
+      "scenario": "A3",
+      "expected_category_id": 7,
+      "mock_raw_valid": true,
+      "mock_final_status": "suggested",
+      "mock_final_category_id": 7,
+      "mock_source": "mock",
+      "mock_fallback_used": false,
+      "mock_error_code": null,
+      "mock_needs_review": true,
+      "disabled_final_status": "needs_clarification",
+      "disabled_final_category_id": null,
+      "db_unchanged": true
+    },
+    {
+      "scenario": "A4",
+      "expected_category_id": 7,
+      "mock_raw_valid": true,
+      "mock_final_status": "suggested",
+      "mock_final_category_id": 7,
+      "mock_source": "mock",
+      "mock_fallback_used": false,
+      "mock_error_code": null,
+      "mock_needs_review": true,
+      "disabled_final_status": "needs_clarification",
+      "disabled_final_category_id": null,
+      "db_unchanged": true
+    }
+  ]
+}

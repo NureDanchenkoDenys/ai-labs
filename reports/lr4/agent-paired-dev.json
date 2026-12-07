@@ -1,0 +1,78 @@
+{
+  "note": "Сценарна перевірка базового та агентного режимів на 2 development-прикладах із MockLLM. Якість самостійного вибору дій реальної LLM: N/A.",
+  "card_c08_rule_excerpt": "Обирай категорію 8 (Продукти для приготування страв) для готових соусів, приправ, спецій, кулінарних сумішей та кокосового молока для приготування страв (наприклад, карі або соусів). Свіжі овочі (2), м’ясо (4) та крупи (6) зберігають свої окремі категорії.",
+  "records": [
+    {
+      "id": "DEV-05",
+      "name": "Яблука свіжі червоні",
+      "mode": "basic",
+      "source": "mock",
+      "status": "suggested",
+      "category_id": 3,
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [],
+      "retrieved_card_ids": [
+        "C-03"
+      ],
+      "provider_calls": 1,
+      "latency_ms": 0.605,
+      "reason": "Яблука належать до фруктів."
+    },
+    {
+      "id": "DEV-05",
+      "name": "Яблука свіжі червоні",
+      "mode": "agent",
+      "source": "mock",
+      "status": "suggested",
+      "category_id": 3,
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [
+        "finish"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 1,
+      "latency_ms": 0.619,
+      "reason": "Яблука належать до фруктів."
+    },
+    {
+      "id": "DEV-15",
+      "name": "Кокосове молоко для приготування карі",
+      "mode": "basic",
+      "source": "mock",
+      "status": "suggested",
+      "category_id": 8,
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [],
+      "retrieved_card_ids": [
+        "C-08",
+        "C-01"
+      ],
+      "provider_calls": 1,
+      "latency_ms": 0.514,
+      "reason": "Кулінарне кокосове молоко для приготування карі."
+    },
+    {
+      "id": "DEV-15",
+      "name": "Кокосове молоко для приготування карі",
+      "mode": "agent",
+      "source": "mock",
+      "status": "suggested",
+      "category_id": 8,
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [
+        "lookup_card",
+        "finish"
+      ],
+      "retrieved_card_ids": [
+        "C-08"
+      ],
+      "provider_calls": 2,
+      "latency_ms": 0.993,
+      "reason": "За карткою C-08 кокосове молоко для приготування карі належить до категорії 8."
+    }
+  ]
+}
