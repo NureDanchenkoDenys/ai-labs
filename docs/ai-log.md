@@ -113,3 +113,39 @@ T1 ще не заморожено. Покриття рядків і гілок T
 Mutation Score збільшився з 66,67% до 100% для трьох контрольованих мутацій. Line coverage залишився 95,84%, branch coverage — 85,11%.
 
 Тест Codex на збереження апострофа виявив M3, який не виявлявся початковим набором T0.
+
+---
+
+## Лабораторна робота №4 (07.12.2026)
+
+Цей розділ чесно фіксує фактичне використання AI-інструментів у межах ЛР4. Самостійне студентське авторство, незалежні експерименти чи перехресне ревью учасників, які фактично ще не виконані, не приписуються.
+
+### Інструменти та фактичний розподіл ролей
+
+| Інструмент / учасник | Фактична роль у ЛР4 |
+| --- | --- |
+| **Antigravity (Gemini)** | Аналіз методички ЛР4 і репозиторію (зокрема виявлення відсутності розділу 12 та 8 розбіжностей контракту), оновлення документації та Skill `tracker-slice` v2, реалізація пакета `app/recommendations/`, агентного режиму, `scripts/evaluate_recommendations.py`, 72 нових автотестів, локальні запуски перевірок та оформлення звіту |
+| **ChatGPT** (окремий асистент) | Незалежна підготовка контрольних наборів `data/recommendations-test.jsonl` (40 прикладів) і `data/recommendations-ambiguous.jsonl` (5 неоднозначних прикладів) без перегляду повного словника реалізованого `RuleBasedClassifier` |
+| **Учасники команди** (Пархоменко Олександр, Данченко Денис) | Постановка задачі, підготовка базової гілки `lab04/development` (`84e7382`), перегляд і затвердження плану реалізації та проєктних рішень `D-11`–`D-15`, надання контрольних наборів, рішення залишити 40+5 прикладів без змін; ручна перевірка 5 пояснень `reason` і фінальне ревью учасників — `PENDING` |
+| **pytest, pytest-cov, Ruff, Bandit, pip check** | Інструментальна перевірка реалізації, покриття, стилю та безпеки |
+
+### Застосування Skill `tracker-slice` v2 (зріз F: `FR-09`, `API-11`) — вимога розділу 10 методички
+
+- **Оновлення Skill:** у [.agents/skills/tracker-slice/references/slices.md](../.agents/skills/tracker-slice/references/slices.md) додано зріз **F. Рекомендація категорії (`FR-09`, ЛР4)** із погодженим маршрутом `API-11`, критеріями `AC-09-01`–`AC-09-04`, межами читання `docs/` та заборонами запису в БД; у [.agents/skills/tracker-slice/SKILL.md](../.agents/skills/tracker-slice/SKILL.md) збережено зрізи A–E і всі їхні обмеження.
+- **Задача за Skill (зріз F):** реалізувати автотест на правильно оформлену за схемою, але змістовно хибну рекомендацію від `MockLLM` (для «Вівсяне молоко без цукру» провайдер повертає валідний JSON із `category_id=9` «Побутова хімія»), перевіривши `HTTP 200`, `source="mock"`, `fallback_used=false`, `error_code=null`, `needs_review=true` та незмінність усіх таблиць БД.
+- **Пропозиція асистента (Antigravity):** додано тест `tests/test_recommendations_api.py::test_semantically_wrong_but_schema_valid_mock_response_requires_review_and_preserves_db` з повним знімком `categories`, `lists`, `list_detail` і `statistics` до і після запиту.
+- **Рішення та фактична перевірка:** сценарій прийнято в межах реалізації зрізу F; перевірено фактичним запуском `pytest -q` (PASS) та `ruff check` (PASS). *Примітка: незалежне перехресне ревью другим учасником команди ще не підтверджено документально (`PENDING`).*
+
+### Хронологія ключових взаємодій ЛР4
+
+| ID / дата | Інструмент | Мета та контекст | Суттєвий результат | Спосіб перевірки | Артефакти |
+| --- | --- | --- | --- | --- | --- |
+| `AI-LR4-01` / 07.12.2026 | Antigravity (Gemini) | Аналіз 18-сторінкової методички ЛР4, `LR4_triage_data.zip` і репозиторію | Виявлено відсутність розділу 12 у PDF та 8 конфліктів `lab01-spec` із методичкою; підготовлено Implementation Plan | Перевірка PDF, ZIP, `git status`, `pip check`, `ruff`, `bandit` | План реалізації; рішення `D-11`–`D-15` |
+| `AI-LR4-02` / 07.12.2026 | Antigravity (Gemini) | Оновлення специфікації, Skill v2, реалізація `app/recommendations/`, `API-11` і двокрокового агента (до отримання test-набору) | Створено `data/category_cards.json`, `data/recommendations-dev.jsonl`, пакет `app/recommendations/`, 66 автотестів; зафіксовано заморожений коміт `d9406c7` | `pytest -q` (238 passed), `pytest --cov`, `ruff`, `bandit` (0 нових проблем; 4 `assert` замінено після виявлення `B101`) | `docs/`, `.agents/skills/tracker-slice/`, `app/recommendations/`, `app/main.py`, `tests/test_recommendations_*.py` |
+| `AI-LR4-03` / 07.12.2026 | ChatGPT (окремий сеанс) | Незалежна підготовка контрольних наборів без доступу до словника baseline | Отримано 40 test-прикладів (4×10) та 5 ambiguous-прикладів | Аудит JSONL, балансу, дублів і лексичних перетинів (`TEST-19`, `TEST-20`, `TEST-29`, `TEST-33`) виконано до оцінювання | `data/recommendations-test.jsonl`, `data/recommendations-ambiguous.jsonl` |
+| `AI-LR4-04` / 07.12.2026 | Antigravity (Gemini) | Реалізація `scripts/evaluate_recommendations.py`, юнит-тестів, контрольного прогону та фінальної документації | Отримано фактичні метрики на замороженому коміті `d9406c7` (`accuracy=31/40`, `macro-F1=0.8619`, `Hit@2=35/40`, `ambiguous=3/5`, `real LLM=N/A`), перевірено A1–A4 і 4 записи агента | `pytest -q`, `pytest --cov`, `ruff`, `bandit`, `pip check`, перевірка SHA-256 заморожених файлів і приватності | `scripts/evaluate_recommendations.py`, `tests/test_evaluate_recommendations.py`, `reports/lr4/*`, `docs/lab-04.md`, `docs/lab-04-defense.md`, `README.md` |
+
+### Розмежування розробницького AI та агентного компонента застосунку
+
+Робота AI-асистентів під час розробки зафіксована вище в `docs/ai-log.md`. Дії самого агентного компонента застосунку (`finish`, `lookup_card`, `retrieved_card_ids`, `provider_calls`, `latency_ms`) під час виконання експериментів збережені окремо в [reports/lr4/eval-agent-comparison.json](../reports/lr4/eval-agent-comparison.json).
+

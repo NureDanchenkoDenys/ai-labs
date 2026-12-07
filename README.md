@@ -1,14 +1,15 @@
 # Інтелектуальна система керування списком покупок
 
-Навчальний проєкт із дисципліни «Штучний інтелект у програмній інженерії» (ЛР №1–№2).
+Навчальний проєкт із дисципліни «Штучний інтелект у програмній інженерії» (ЛР №1–№4).
 
-**Команда:** Данченко Денис; Пархоменко Олександр.
-**Базова специфікація (ЛР1):** `lab01-spec` (19.11.2026).
-**Поточний етап (ЛР2):** реалізовано локальний REST API на **Python, FastAPI, SQLite, pytest** у межах `FR-01`–`FR-08` (зрізи `A–E`, маршрути `API-01`–`API-10`) та проведено експеримент порівняння реалізації без AI та з AI.
+**Команда:** Данченко Денис; Пархоменко Олександр.  
+**Базова специфікація (ЛР1):** `lab01-spec` (19.11.2026).  
+**Перевірена версія ЛР3:** `lab03-verified` (`25e2ca4`).  
+**Поточний етап (ЛР4, `lab04/development`):** до базового REST API (`FR-01`–`FR-08`, `API-01`–`API-10`) додано ізольований AI-компонент рекомендації категорій `FR-09` (`API-11 POST /recommendations/category`) із базовим і двокроковим агентним режимами, відтворюваним офлайн-оцінюванням, тестами безпеки `A1–A4` та Skill `tracker-slice` v2.
 
 ## Мета та функціональність системи
 
-Система є локальним вебсервісом для ведення списків покупок через REST API та інтерактивну документацію Swagger UI (`/docs`). Користувач може:
+Система є локальним вебсервісом для ведення списків покупок на **Python, FastAPI, Pydantic, SQLite, pytest** із документацією Swagger UI (`/docs`). Користувач може:
 
 - створювати іменовані списки покупок і переглядати їх (`FR-01`, `FR-03`);
 - читати фіксований довідник із 10 категорій товарів (`API-02`);
@@ -16,18 +17,19 @@
 - частково редагувати поля позиції з атомарною перевіркою та rollback при помилці (`FR-04`);
 - видаляти позиції (`FR-05`) та змінювати стан придбання у двох напрямках (`FR-06`);
 - фільтрувати позиції списку за `category_id` та `is_purchased` з логічним `AND` (`FR-07`);
-- отримувати загальну та покатегорійну статистику позицій у списку (`FR-08`).
+- отримувати загальну та покатегорійну статистику позицій у списку (`FR-08`);
+- отримувати рекомендацію категорії товару через `API-11 POST /recommendations/category` у базовому або агентному режимі (`FR-09`) із `needs_review=true`, без автоматичного запису до БД та з контрольованим fallback на `RuleBasedClassifier`.
 
-> **Поза обсягом ЛР2 (`ЛР4`):** `FR-09` (`API-11 POST /recommendations/category` — семантична NLP-рекомендація категорії з підтвердженням користувача) свідомо відкладено до ЛР4 і в поточній версії не реалізовано. Також поза обсягом специфікації залишаються автентифікація, ролі, ціни, бюджет, видалення або перейменування списків і редагування довідника категорій через API (див. [docs/requirements.md](docs/requirements.md)).
+> Усі базові операції `FR-01`–`FR-08` працюють повністю незалежно від доступності AI (`NFR-05`). Поза обсягом проєкту залишаються автентифікація, ролі, ціни, бюджет, пріоритети товарів, видалення чи перейменування списків і редагування довідника категорій через API (див. [docs/requirements.md](docs/requirements.md)).
 
-## Реалізовані HTTP-маршрути (`API-01`–`API-10`)
+## Реалізовані HTTP-маршрути (`API-01`–`API-11`)
 
 Повні схеми запитів, відповідей і формат помилок (`detail.code`, `detail.message`, `detail.fields`) визначено в [docs/api-contract.md](docs/api-contract.md).
 
 | ID | Метод і шлях | Призначення | Вимоги |
 | --- | --- | --- | --- |
 | `API-01` | `GET /health` | Перевірка запуску HTTP API | `NFR-01` |
-| `API-02` | `GET /categories` | Читання фіксованого довідника | `FR-02`, `FR-04`, `FR-07`, `FR-08` |
+| `API-02` | `GET /categories` | Читання фіксованого довідника (10 категорій) | `FR-02`, `FR-04`, `FR-07`, `FR-08`, `FR-09` |
 | `API-03` | `POST /lists` | Створення списку | `FR-01` |
 | `API-04` | `GET /lists` | Перегляд списків | `FR-03` |
 | `API-05` | `GET /lists/{list_id}` | Метадані та позиції списку, фільтрація | `FR-03`, `FR-07` |
@@ -36,8 +38,16 @@
 | `API-08` | `DELETE /lists/{list_id}/items/{item_id}` | Видалення позиції | `FR-05` |
 | `API-09` | `PATCH /lists/{list_id}/items/{item_id}/purchase` | Зміна придбання | `FR-06` |
 | `API-10` | `GET /lists/{list_id}/statistics` | Загальна статистика й категорії | `FR-08` |
+| `API-11` | `POST /recommendations/category` | Рекомендація категорії (базовий / агентний режим, без запису в БД) | `FR-09`, `NFR-05`, `NFR-07` |
 
-*Майбутній маршрут `API-11 POST /recommendations/category` (`FR-09`) відкладено до ЛР4.*
+## Як працюють правила класифікації та картки категорій (ЛР4)
+
+- **`RuleBasedClassifier` (`app/recommendations/classifier.py`):** нормалізує вхідну назву (`strip()`, `casefold()`, уніфікація апострофів, стиснення пробілів), виділяє слова-токени (послідовності Unicode-літер із збереженням внутрішнього апострофа) та рахує кількість унікальних збігів із замороженим словником цілих токенів для 10 категорій (сформованим виключно на 20 `development`-прикладах і описах довідника `docs/requirements.md §4.3`). Повертає єдину категорію з максимальним додатним рахунком; при `0` збігів або рівності максимумів повертає `status="needs_clarification"` із `category_id=null`.
+- **Картки категорій (`data/category_cards.json`) та `CardRetriever` (`app/recommendations/retriever.py`):** 10 карток `C-01`–`C-10` із точними `category_id`, `name`, `description` довідника, правилами розмежування та ключовими основами. `CardRetriever` відбирає до 2 карток із найбільшим додатним числом збігів (тай-брейк — `category_id ASC`); за 0 збігів повертає `[]` (доменна адаптація `D-14`).
+- **Режими та перемикачі середовища (`app/recommendations/config.py`):**
+  - `AI_PROVIDER`: `disabled` (типово для локального запуску без мережі), `mock` (сценарний `MockLLM`), `llm` (опційний локальний адаптер `OllamaProvider`, мережевий тайм-аут `LLM_TIMEOUT_SECONDS=8.0`, ліміт `LLM_MAX_CALLS=30`).
+  - `AI_MODE`: `basic` (типово — 1 виклик провайдера із до 2 дібраними картками) або `agent` (двокроковий агент: `finish` за 1 виклик або `lookup_card` → 1 картка → `finish` за 2 виклики, без 3-го виклику).
+  - Секрети (наприклад, `LLM_API_KEY`) читаються лише зі змінних середовища й ніколи не зберігаються у Git і не передаються у промпт.
 
 ## Структура проєкту
 
@@ -45,129 +55,121 @@
 .
 ├── app/
 │   ├── __init__.py
-│   ├── main.py              # Фабрика create_app(), маршрути API-01–API-10, обробники помилок
-│   ├── schemas.py           # Pydantic-схеми входу/виходу та валідація полів і quantity
-│   ├── services.py          # Бізнес-правила, перевірка зв'язків, PATCH, стани, статистика
-│   └── db.py                # SQLite-схема, 10 категорій, транзакції та параметризовані SQL-запити
+│   ├── main.py                       # create_app(), маршрути API-01–API-11, обробники помилок
+│   ├── schemas.py                    # Pydantic-схеми FR-01–FR-08
+│   ├── services.py                   # Бізнес-правила FR-01–FR-08
+│   ├── db.py                         # SQLite-схема, 10 категорій, транзакції
+│   └── recommendations/              # Ізольований AI-компонент ЛР4 (FR-09, read-only)
+│       ├── config.py                 # Налаштування AI_PROVIDER, AI_MODE, ліміти
+│       ├── schemas.py                # Строгі схеми ProviderSuggestion, ReadCardAction, FinishAction
+│       ├── cards.py                  # Завантаження та валідація data/category_cards.json
+│       ├── classifier.py             # Детермінований RuleBasedClassifier (baseline)
+│       ├── retriever.py              # Пошук до 2 карток CardRetriever
+│       ├── providers.py              # TextProvider, MockLLM, опційний OllamaProvider
+│       ├── prompts.py                # Шаблони промптів v1 (UNTRUSTED_INPUT_JSON)
+│       ├── agent.py                  # AgentState і двокроковий цикл run_agent
+│       └── service.py                # RecommendationService (basic, agent, fallback)
+├── data/
+│   ├── category_cards.json           # 10 карток категорій C-01..C-10
+│   ├── recommendations-dev.jsonl     # 20 development-прикладів (2×10)
+│   ├── recommendations-test.jsonl    # 40 контрольних test-прикладів (4×10)
+│   └── recommendations-ambiguous.jsonl # 5 неоднозначних прикладів
+├── scripts/
+│   └── evaluate_recommendations.py   # Відтворюваний скрипт оцінювання ЛР4 (без мережі)
 ├── tests/
-│   ├── conftest.py          # Фікстури ізольованої тимчасової БД (tmp_path) і TestClient
-│   ├── test_health_and_db.py# Тести API-01, API-02, ініціалізації БД та ізоляції
-│   ├── test_lists.py        # Тести FR-01, FR-03 (API-03, API-04, API-05 без фільтрів)
-│   ├── test_items.py        # Тести FR-02, FR-04, FR-05, FR-06 (API-06–API-09)
-│   ├── test_filters.py      # Тести FR-07 (фільтрація API-05)
-│   ├── test_statistics.py   # Тести FR-08 (API-10)
-│   └── test_experiment_lr2.py # 42 контрактні тести для обох варіантів експерименту ЛР2
-├── experiments/
-│   └── lr2/
-│       ├── task_brief.md    # Заморожене формулювання задачі експерименту (FR-07)
-│       ├── manual_impl.py   # Самостійна реалізація без AI (manual-01)
-│       └── ai_impl.py       # Реалізація з AI в окремому чистому сеансі (ai-01)
-├── docs/                    # Нормативна специфікація ЛР1, трасованість, звіт і CSV ЛР2
-├── .agents/
-│   └── skills/
-│       └── tracker-slice/
-│           ├── SKILL.md     # Skill v1 для реалізації вертикальних зрізів A–E
-│           └── references/
-│               └── slices.md# Межі контексту зрізів A–E та посилання на docs/
-├── requirements.txt         # Прямі залежності проєкту (без фіксації версій)
-├── requirements-lock.txt    # Зафіксовані версії всіх залежностей для відтворення середовища
+│   ├── conftest.py                   # Ізольована тимчасова SQLite (tmp_path) і TestClient
+│   ├── test_*.py                     # 172 незмінні тести T1 (ЛР2–ЛР3)
+│   ├── test_recommendations_api.py   # 45 тестів API-11, строгої валідації, fallback, OllamaProvider
+│   ├── test_recommendations_security.py # 4 тести prompt injection A1–A4 + синтетичні секрети
+│   ├── test_recommendations_agent.py # 17 тестів агентного режиму (2 шляхи, обмеження, збої)
+│   └── test_evaluate_recommendations.py # 6 юніт-тестів скрипта оцінювання
+├── reports/
+│   ├── lr3/                          # Артефакти ЛР3
+│   └── lr4/                          # Фактичні метрики, журнали тестів, A1–A4, агентні прогони ЛР4
+├── docs/                             # Специфікація, звіти ЛР1–ЛР4, traceability, ai-log, захист
+├── .agents/skills/tracker-slice/     # Skill v2 (зрізи A–F)
+├── requirements-lr4-lock.txt         # Зафіксовані залежності середовища ЛР4
 └── README.md
 ```
 
-## Збереження даних у SQLite
-
-- **Робоча база даних:** локальний файл `database.db` у корені репозиторію (`DEFAULT_DB_PATH` у `app/db.py`, ігнорується Git).
-- **Ініціалізація та довідник:** під час запуску FastAPI (`lifespan`) виконується ідемпотентна функція `init_db()`, яка створює таблиці `categories`, `shopping_lists`, `shopping_items`, індекси `(list_id, created_at, id)` і `(list_id, category_id, is_purchased)` та наповнює 10 нормативних категорій (`id` `1..10`) за [docs/requirements.md](docs/requirements.md) через `INSERT OR IGNORE`.
-- **Цілісність і точність кількості:** на кожному з'єднанні вмикається `PRAGMA foreign_keys = ON`. Поле `quantity` зберігається в БД як ціле `quantity_milli = quantity × 1000` (`1..10_000_000`) із десятковою арифметикою без тихого округлення (для `шт` і `уп` `quantity_milli % 1000 = 0`).
-- **Транзакції:** операції запису виконуються в `BEGIN IMMEDIATE` із `rollback` при помилці; обчислення загальної й покатегорійної статистики (`API-10`) виконується в одній read-транзакції (`BEGIN DEFERRED`) для узгодженого знімка даних.
-- **Ізоляція тестів (`NFR-04`):** інтеграційні тести API й БД використовують ізольовані тимчасові SQLite-бази через `tmp_path` (`tests/conftest.py`) і не змінюють робочий файл `database.db`, а тести експериментальних чистих Python-функцій (`tests/test_experiment_lr2.py`) працюють без SQLite.
-
 ## Вимоги та встановлення (Windows PowerShell)
 
-- **Python:** версія **не нижче 3.10** (у коді та тестах використовуються синтаксис об'єднання типів `X | Y` та `zip(..., strict=True)`).
-
-1. Створіть віртуальне середовище `.venv` у корені репозиторію:
-
-   ```powershell
-   python -m venv .venv
-   ```
-
-2. Активуйте віртуальне середовище:
-
-   ```powershell
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-   *(Якщо політика виконання PowerShell обмежує скрипти активації, усі наступні команди можна запускати без активації через `.\.venv\Scripts\python.exe`.)*
-
-3. Встановіть зафіксовані версії залежностей із [requirements-lock.txt](requirements-lock.txt):
-
-   ```powershell
-   python -m pip install -r requirements-lock.txt
-   ```
-
-   Файл [requirements.txt](requirements.txt) містить лише перелік прямих залежностей верхнього рівня (`fastapi`, `uvicorn`, `httpx`, `pytest`, `ruff`) без зафіксованих версій — для відтворюваного встановлення використовуйте [requirements-lock.txt](requirements-lock.txt).
-
-> **Підтверджено локально (`NFR-01`):** у чистому тимчасовому середовищі (Windows PowerShell, Python `3.14.5`) встановлено 24 пакети з [requirements-lock.txt](requirements-lock.txt), запущено FastAPI/Uvicorn (`GET http://127.0.0.1:8000/health` → HTTP `200`, `{"status":"ok"}`), `python -m pytest -q` показав `163 passed, 1 StarletteDeprecationWarning` (`3.91 s`), `Ruff` — `All checks passed`.
-
-## Запуск API та перевірка роботи
-
-1. Запустіть локальний сервер FastAPI:
-
-   ```powershell
-   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-
-2. Перевірте доступність сервісу (`API-01`):
-   - `GET http://127.0.0.1:8000/health` — очікувана відповідь `200 OK` з тілом `{"status": "ok"}`.
-3. Відкрийте інтерактивну документацію Swagger UI:
-   - `http://127.0.0.1:8000/docs`.
-
-## Запуск тестів і статичного аналізу
-
-Виконуйте команди з кореня репозиторію в активованому `.venv`:
+- **Python:** `>= 3.10` (перевірено на `Python 3.14.5`).
 
 ```powershell
-python -m pytest -q
-python -m ruff check app tests experiments --select E4,E7,E9,F,I
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-lr4-lock.txt
+python -m pip check
 ```
+
+*(За обмежень політики виконання PowerShell викликайте `.\.venv\Scripts\python.exe` напряму без активації.)*
+
+## Локальний запуск без мережі
+
+1. Базовий запуск із вимкненим провайдером (`AI_PROVIDER=disabled`, працює `RuleBasedClassifier`, без мережі й ключів):
+
+```powershell
+$env:AI_PROVIDER="disabled"
+$env:AI_MODE="basic"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+2. Перемикання в агентний режим (`AI_MODE=agent`):
+
+```powershell
+$env:AI_PROVIDER="disabled"
+$env:AI_MODE="agent"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+3. Перевірка роботи локально:
+   - `GET http://127.0.0.1:8000/health` → `200 OK`, `{"status": "ok"}`;
+   - `POST http://127.0.0.1:8000/recommendations/category` з тілом `{"name": "Кефір нежирний"}` → `200 OK`, рекомендація з `source="rule_based"`, `fallback_used=true`, `error_code="disabled"`, `needs_review=true`;
+   - Swagger UI: `http://127.0.0.1:8000/docs`.
+
+## Запуск тестів, оцінювання, демонстрації агента й аналізаторів (без мережі)
+
+```powershell
+# 1. Усі тести T1 (172) + ЛР4 (72) = 244 тести
+.\.venv\Scripts\python.exe -m pytest -q
+
+# 2. Покриття рядків і гілок
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-branch --cov-report=term-missing
+
+# 3. Демонстрація обох шляхів і обмежень агента (MockLLM, офлайн)
+.\.venv\Scripts\python.exe -m pytest tests/test_recommendations_agent.py -v
+
+# 4. Відтворюване оцінювання на 40 test + 5 ambiguous + A1–A4 + парне порівняння агента
+.\.venv\Scripts\python.exe scripts/evaluate_recommendations.py
+
+# 5. Статичний аналіз і безпека
+.\.venv\Scripts\python.exe -m ruff check app tests scripts --select E4,E7,E9,F,I
+.\.venv\Scripts\python.exe -m bandit -r app
+```
+
+*(У `Bandit` зберігається одне відоме спростоване в ЛР3 попередження `B608` у `app/db.py:327`; у всьому коді ЛР4 `app/recommendations/` — `0` зауважень.)*
 
 ## Документація та артефакти проєкту
 
-### Артефакти ЛР2 (реалізація, Skill, експеримент)
+### Артефакти ЛР4
 
 | Файл | Зміст |
 | --- | --- |
-| [docs/lab-02.md](docs/lab-02.md) | Звіт ЛР2: перевірка Skill v0, рев'ю першого AI-патча, оновлення Skill v0 → v1, реалізація зрізів A–E, експеримент без AI / з AI, висновки й обмеження |
-| [docs/experiment-lr2.csv](docs/experiment-lr2.csv) | Фактичні метрики експерименту `manual-01` (без AI) та `ai-01` (з AI) |
-| [experiments/lr2/task_brief.md](experiments/lr2/task_brief.md) | Заморожене формулювання задачі `matches_item_filter` для експерименту ЛР2 |
-| [.agents/skills/tracker-slice/SKILL.md](.agents/skills/tracker-slice/SKILL.md) | Інструкція Skill v1 для мінімальної реалізації одного вертикального зрізу |
-| [.agents/skills/tracker-slice/references/slices.md](.agents/skills/tracker-slice/references/slices.md) | Карта зрізів A–E та меж читання контексту для Skill v1 |
+| [docs/lab-04.md](docs/lab-04.md) | Звіт ЛР4: адаптація, архітектура, схема агента, метрики на 40 test + 5 ambiguous, аналіз помилок, A1–A4, парне порівняння, обмеження |
+| [docs/lab-04-defense.md](docs/lab-04-defense.md) | Матеріали до захисту: сценарій демонстрації та відповіді на 7 питань розділу 11 |
+| [docs/requirements.md](docs/requirements.md) | Оновлені `BR-07`, `US-09` (`AC-09-01`–`AC-09-04`), проєктні рішення `D-11`–`D-15` |
+| [docs/api-contract.md](docs/api-contract.md) | Актуальний контракт `API-01`–`API-11` |
+| [docs/architecture.md](docs/architecture.md) | Компоненти, схема агентного режиму (§2.1), `ADR-01`–`ADR-03` |
+| [docs/traceability.csv](docs/traceability.csv) | Повна простежуваність `FR-01`–`FR-09` до фактичних тестів |
+| [docs/ai-log.md](docs/ai-log.md) | Чесний журнал використання AI у ЛР1–ЛР4 (включно зі Skill `tracker-slice` v2, зріз F) |
+| [.agents/skills/tracker-slice/SKILL.md](.agents/skills/tracker-slice/SKILL.md) | Skill v2 (зрізи A–E + зріз F для `FR-09`) |
+| [reports/lr4/eval-metrics.json](reports/lr4/eval-metrics.json) | Фактичні метрики, матриця помилок, час і SHA-256 заморожених файлів |
+| [reports/lr4/eval-summary-review.md](reports/lr4/eval-summary-review.md) | Таблиця 5 фактичних `reason` для ручної перевірки учасниками (`PENDING`) |
+| [reports/lr4/eval-injection-a1-a4.csv](reports/lr4/eval-injection-a1-a4.csv) | Фактичні результати сценаріїв безпеки `A1–A4` |
+| [reports/lr4/eval-agent-comparison.json](reports/lr4/eval-agent-comparison.json) | 4 записи парного порівняння базового й агентного режимів + перевірки обмежень |
 
-### Базовий комплект специфікації ЛР1 (`lab01-spec`)
-
-*AI-інструмент команди у ЛР1: ChatGPT, GPT 6.1 Sol, режим «Дуже високе» — за даними, наданими Данченком Денисом. Нормативні документи ЛР1 збережено як єдине джерело правил.*
-
-| Файл | Зміст |
-| --- | --- |
-| [README.md](README.md) | Опис проєкту, навігація, інструкції запуску та розподіл відповідальності |
-| [docs/Shopping_Spec.txt](docs/Shopping_Spec.txt) | Постановка задачі за розділами 0–9 наданого прикладу |
-| [docs/requirements.md](docs/requirements.md) | 9 FR, 7 NFR, 9 US, 31 AC, дані, бізнес-правила, 10 категорій та план перевірки NLP (ЛР4) |
-| [docs/architecture.md](docs/architecture.md) | Три сутності, три поточні компоненти, два ADR та планова структура |
-| [docs/api-contract.md](docs/api-contract.md) | 10 поточних маршрутів (`API-01`–`API-10`) і окремий майбутній маршрут рекомендації (`API-11`) |
-| [docs/traceability.csv](docs/traceability.csv) | Зв'язки кожного AC із FR, історією, API та тестом |
-| [docs/ai-log.md](docs/ai-log.md) | Журнал фактичних взаємодій із AI у ЛР1 та спосіб перевірки результатів |
-| [docs/lab-01.md](docs/lab-01.md) | Звіт ЛР1, підсумок перевірки, командне рев'ю та розподіл роботи |
-
-## Розподіл роботи команди (базова специфікація ЛР1)
-
-| Артефакт | Данченко Денис | Пархоменко Олександр |
-| --- | --- | --- |
-| `README.md` | Опис проєкту, мета та склад команди | Навігація комплектом, структура й порядок здавання |
-| `Shopping_Spec.txt` | Проблема, бачення, користувачі, потреби та обсяг | Пріоритизація, залежності, ризики та етапи реалізації |
-| `requirements.md` | FR, User Stories, критерії приймання | NFR, контракт даних, матриця станів і PATCH |
-| `architecture.md` | Модель сутностей та межа AI-рекомендації | Схема компонентів, збереження та два ADR |
-| `api-contract.md` | П'ять операцій GET і схеми відповідей читання | П'ять поточних операцій запису, помилки й атомарність |
-| `traceability.csv` | Зв'язки поточних FR-01–FR-04; спільно FR-09 | Зв'язки поточних FR-05–FR-08; спільно FR-09 |
-| `ai-log.md` | Підготовка контексту, постановка запитів, ведення записів | Аналіз пропозицій, перевірка рішень і зв'язків з артефактами |
-| `lab-01.md` | Мета, аналіз постановки, ключові рішення, висновки | Опис використання AI, перевірок, покриття та оформлення звіту |
+### Попередні лабораторні роботи
+- ЛР1 (`lab01-spec`): [docs/lab-01.md](docs/lab-01.md), [docs/Shopping_Spec.txt](docs/Shopping_Spec.txt)
+- ЛР2 (`lab02-implemented`): [docs/lab-02.md](docs/lab-02.md), [docs/experiment-lr2.csv](docs/experiment-lr2.csv), `experiments/lr2/`
+- ЛР3 (`lab03-verified`): [docs/lab-03.md](docs/lab-03.md), `reports/lr3/`
