@@ -16,7 +16,10 @@ from app.recommendations.schemas import (
     CategoryRecommendationRequest,
     CategoryRecommendationResponse,
 )
-from app.recommendations.service import RecommendationService
+from app.recommendations.service import (
+    RecommendationService,
+    RecommendationSubsystemError,
+)
 from app.schemas import (
     CategoryResponse,
     ShoppingItemCreate,
@@ -287,11 +290,17 @@ def create_app(
     recommendation_service: RecommendationService | None = None,
 ) -> FastAPI:
     resolved_db_path = Path(db_path)
-    resolved_recommendation_service = (
+    resolved_recommendation_service: RecommendationService | None = (
         recommendation_service
-        if recommendation_service is not None
-        else RecommendationService.from_env()
     )
+    recommendation_init_error: str | None = None
+    if resolved_recommendation_service is None:
+        try:
+            resolved_recommendation_service = RecommendationService.from_env_isolated()
+        except (RecommendationSubsystemError, OSError, ValueError) as exc:
+            # Ізоляція NFR-05 / H2: збій ініціалізації AI не блокує запуск FR-01–FR-08.
+            resolved_recommendation_service = None
+            recommendation_init_error = str(exc)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -304,6 +313,7 @@ def create_app(
     )
     application.state.db_path = resolved_db_path
     application.state.recommendation_service = resolved_recommendation_service
+    application.state.recommendation_init_error = recommendation_init_error
 
     @application.exception_handler(RequestValidationError)
     async def handle_validation_error(
@@ -713,12 +723,24 @@ def create_app(
                 fields=_format_validation_fields(exc.errors(), prefix=("body",)),
             )
 
+        service: RecommendationService | None = (
+            request.app.state.recommendation_service
+        )
+        if service is None:
+            return error_response(
+                status_code=503,
+                code="ai_unavailable",
+                message=(
+                    "Підсистема рекомендацій тимчасово недоступна через помилку "
+                    "налаштування. Оберіть категорію вручну."
+                ),
+            )
+
         categories = [
             category.model_dump()
             for category in list_categories(request.app.state.db_path)
         ]
-        service: RecommendationService = request.app.state.recommendation_service
-        return service.recommend(payload.name, categories)
+        return await service.recommend_async(payload.name, categories)
 
     return application
 

@@ -1,16 +1,20 @@
+import asyncio
 from collections.abc import Mapping, Sequence
 from time import perf_counter
 from typing import Any
 
 from pydantic import ValidationError
 
-from app.recommendations.agent import AgentState, run_agent
+from app.recommendations.agent import AgentState, run_agent, run_agent_async
 from app.recommendations.cards import load_category_cards
 from app.recommendations.classifier import RuleBasedClassifier
 from app.recommendations.config import PROMPT_VERSION, RecommendationConfig
 from app.recommendations.prompts import build_basic_prompt
 from app.recommendations.providers import (
+    CallBudget,
     OllamaProvider,
+    ProviderBudgetExceededError,
+    ProviderInvalidEnvelopeError,
     ProviderUnavailableError,
     TextProvider,
 )
@@ -27,6 +31,16 @@ from app.recommendations.schemas import (
 )
 
 
+class RecommendationSubsystemError(RuntimeError):
+    """Критична помилка ініціалізації підсистеми рекомендацій (ізольована від FR-01–FR-08)."""
+
+
+def _append_unique(target: list[str], items: Sequence[str]) -> None:
+    for item in items:
+        if item not in target:
+            target.append(item)
+
+
 class RecommendationService:
     """Сервіс рекомендації категорії товару (FR-09) у базовому та агентному режимах."""
 
@@ -38,32 +52,91 @@ class RecommendationService:
         classifier: RuleBasedClassifier | None = None,
         retriever: CardRetriever | None = None,
         provider: TextProvider | None = None,
+        budget: CallBudget | None = None,
+        provider_init_error: str | None = None,
     ) -> None:
         self._config = config or RecommendationConfig()
-        loaded_cards = (
-            tuple(cards)
-            if cards is not None
-            else load_category_cards(self._config.cards_path)
-        )
+        if cards is not None:
+            loaded_cards = tuple(cards)
+        elif self._config.provider == "disabled":
+            # У режимі disabled класифікатор за правилами не залежить від файлу карток (H2 / NFR-05).
+            try:
+                loaded_cards = load_category_cards(self._config.cards_path)
+            except (OSError, ValueError):
+                loaded_cards = ()
+        else:
+            try:
+                loaded_cards = load_category_cards(self._config.cards_path)
+            except (OSError, ValueError) as exc:
+                raise RecommendationSubsystemError(
+                    "Не вдалося завантажити нормативні картки категорій."
+                ) from exc
+
         self._cards: tuple[CategoryCard, ...] = loaded_cards
         self._cards_by_id: dict[str, CategoryCard] = {
             card.card_id: card for card in loaded_cards
         }
         self._classifier = classifier or RuleBasedClassifier()
         self._retriever = retriever or CardRetriever(loaded_cards)
+        self._provider_init_error = provider_init_error
         self._provider: TextProvider | None = provider
-        if self._provider is None and self._config.provider == "llm":
+        if (
+            self._provider is None
+            and self._provider_init_error is None
+            and self._config.provider == "llm"
+        ):
             self._provider = OllamaProvider(
                 base_url=self._config.llm_base_url,
                 model=self._config.llm_model,
                 timeout_seconds=self._config.llm_timeout_seconds,
                 max_calls=self._config.llm_max_calls,
                 api_key=self._config.llm_api_key,
+                allow_remote=self._config.llm_allow_remote,
+                budget=budget,
             )
 
     @classmethod
     def from_env(cls) -> "RecommendationService":
         return cls(config=RecommendationConfig.from_env())
+
+    @classmethod
+    def from_env_isolated(cls) -> "RecommendationService":
+        """Створює сервіс із ізоляцією помилок налаштування LLM-провайдера (H2).
+
+        Якщо AI_PROVIDER='llm', але змінні LLM_* некоректні, сервіс ініціалізується
+        у деградованому стані (provider=None), щоб API-11 повертав rule-based fallback
+        з error_code='unavailable'. Якщо ж пошкоджено самі AI_PROVIDER/AI_MODE або
+        картки у не-disabled режимі — піднімається RecommendationSubsystemError.
+        """
+        import os
+
+        raw_provider = os.getenv("AI_PROVIDER", "disabled").strip().lower()
+        raw_mode = os.getenv("AI_MODE", "basic").strip().lower()
+        try:
+            config = RecommendationConfig.from_env()
+        except ValueError as exc:
+            if raw_provider == "llm" and raw_mode in {"basic", "agent"}:
+                raw_cards_path = os.getenv("AI_CARDS_PATH", "").strip()
+                from pathlib import Path
+
+                from app.recommendations.config import DEFAULT_CARDS_PATH
+
+                cards_path = (
+                    Path(raw_cards_path) if raw_cards_path else DEFAULT_CARDS_PATH
+                )
+                fallback_cfg = RecommendationConfig(
+                    provider="llm",
+                    mode=raw_mode,  # type: ignore[arg-type]
+                    cards_path=cards_path,
+                )
+                return cls(
+                    config=fallback_cfg,
+                    provider=None,
+                    provider_init_error=str(exc),
+                )
+            raise RecommendationSubsystemError(str(exc)) from exc
+
+        return cls(config=config)
 
     @property
     def config(self) -> RecommendationConfig:
@@ -116,12 +189,125 @@ class RecommendationService:
             latency_ms=latency_ms,
         )
 
+    def _check_provider_ready(self) -> TextProvider:
+        if self._provider is None:
+            raise ProviderUnavailableError(
+                self._provider_init_error or "Провайдер рекомендацій не налаштовано."
+            )
+        if (
+            isinstance(self._provider, OllamaProvider)
+            and self._provider.budget.remaining <= 0
+        ):
+            raise ProviderBudgetExceededError(
+                f"Вичерпано ліміт викликів провайдера ({self._provider.max_calls})."
+            )
+        return self._provider
+
+    def _invoke_provider_sync(
+        self,
+        prompt: str,
+        json_schema: dict[str, Any] | None,
+        sent_card_ids_target: list[str],
+        card_ids_in_prompt: tuple[str, ...],
+    ) -> str:
+        provider = self._check_provider_ready()
+        if isinstance(provider, OllamaProvider):
+            # Картки вважаються переданими у спробі виклику лише після проходження
+            # перевірки бюджету всередині generate() (якщо бюджет вичерпано — не додаємо).
+            try:
+                # Споживання бюджету й відправлення відбуваються всередині generate;
+                # якщо бюджет не вичерпався до відправлення, фіксуємо card_ids_in_prompt.
+                raw = provider.generate(prompt, json_schema=json_schema)
+            except ProviderBudgetExceededError:
+                raise
+            except Exception:
+                _append_unique(sent_card_ids_target, card_ids_in_prompt)
+                raise
+            _append_unique(sent_card_ids_target, card_ids_in_prompt)
+            return raw
+
+        _append_unique(sent_card_ids_target, card_ids_in_prompt)
+        return provider.generate(prompt, json_schema=json_schema)
+
+    async def _invoke_provider_async(
+        self,
+        prompt: str,
+        json_schema: dict[str, Any] | None,
+        sent_card_ids_target: list[str],
+        card_ids_in_prompt: tuple[str, ...],
+    ) -> str:
+        provider = self._check_provider_ready()
+        agenerate = getattr(provider, "agenerate", None)
+        if callable(agenerate):
+            try:
+                raw = await agenerate(prompt, json_schema=json_schema)
+            except ProviderBudgetExceededError:
+                raise
+            except Exception:
+                _append_unique(sent_card_ids_target, card_ids_in_prompt)
+                raise
+            _append_unique(sent_card_ids_target, card_ids_in_prompt)
+            return str(raw)
+
+        _append_unique(sent_card_ids_target, card_ids_in_prompt)
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(
+                    provider.generate,
+                    prompt,
+                    json_schema=json_schema,
+                ),
+                timeout=self._config.llm_timeout_seconds,
+            )
+        except (TimeoutError, asyncio.TimeoutError) as exc:
+            raise TimeoutError("Перевищено дедлайн виклику провайдера.") from exc
+
+    def _disabled_trace(
+        self,
+        *,
+        item_name: str,
+        category_names: Mapping[int, str],
+        selected_card_ids: tuple[str, ...],
+        started_at: float,
+    ) -> RecommendationTrace:
+        fallback = self._classifier.classify(item_name)
+        response = self._build_response(
+            suggestion=fallback,
+            category_names=category_names,
+            source="rule_based",
+            fallback_used=True,
+            error_code="disabled",
+            retrieved_card_ids=[],
+            started_at=started_at,
+        )
+        return RecommendationTrace(
+            response=response,
+            mode=self._config.mode,
+            provider=self._config.provider,
+            prompt_version=PROMPT_VERSION,
+            selected_card_ids=selected_card_ids,
+            retrieved_card_ids=(),
+            provider_calls=0,
+            raw_valid=None,
+            actions=(),
+            raw_provider_outputs=(),
+            loaded_card_ids=(),
+            raw_valid_steps=(),
+        )
+
     def recommend(
         self,
         item_name: str,
         categories: Sequence[Mapping[str, object]],
     ) -> CategoryRecommendationResponse:
         return self.recommend_with_trace(item_name, categories).response
+
+    async def recommend_async(
+        self,
+        item_name: str,
+        categories: Sequence[Mapping[str, object]],
+    ) -> CategoryRecommendationResponse:
+        return (await self.recommend_with_trace_async(item_name, categories)).response
 
     def recommend_with_trace(
         self,
@@ -134,31 +320,15 @@ class RecommendationService:
         selected_card_ids = tuple(card.card_id for card in selected_cards)
 
         if self._config.provider == "disabled":
-            fallback = self._classifier.classify(item_name)
-            response = self._build_response(
-                suggestion=fallback,
+            return self._disabled_trace(
+                item_name=item_name,
                 category_names=category_names,
-                source="rule_based",
-                fallback_used=True,
-                error_code="disabled",
-                retrieved_card_ids=[],
-                started_at=started_at,
-            )
-            return RecommendationTrace(
-                response=response,
-                mode=self._config.mode,
-                provider=self._config.provider,
-                prompt_version=PROMPT_VERSION,
                 selected_card_ids=selected_card_ids,
-                retrieved_card_ids=(),
-                provider_calls=0,
-                raw_valid=None,
-                actions=(),
-                raw_provider_outputs=(),
+                started_at=started_at,
             )
 
         if self._config.mode == "agent":
-            return self._recommend_agent(
+            return self._recommend_agent_sync(
                 item_name=item_name,
                 categories=categories,
                 category_names=category_names,
@@ -166,7 +336,7 @@ class RecommendationService:
                 started_at=started_at,
             )
 
-        return self._recommend_basic(
+        return self._recommend_basic_sync(
             item_name=item_name,
             categories=categories,
             category_names=category_names,
@@ -175,55 +345,56 @@ class RecommendationService:
             started_at=started_at,
         )
 
-    def _invoke_provider(
+    async def recommend_with_trace_async(
         self,
-        prompt: str,
-        json_schema: dict[str, Any] | None,
-    ) -> str:
-        if self._provider is None:
-            raise ProviderUnavailableError("Провайдер рекомендацій не налаштовано.")
-        return self._provider.generate(prompt, json_schema=json_schema)
+        item_name: str,
+        categories: Sequence[Mapping[str, object]],
+    ) -> RecommendationTrace:
+        started_at = perf_counter()
+        category_names = {int(str(cat["id"])): str(cat["name"]) for cat in categories}
+        selected_cards = self._retriever.retrieve(item_name, top_k=2)
+        selected_card_ids = tuple(card.card_id for card in selected_cards)
 
-    def _recommend_basic(
+        if self._config.provider == "disabled":
+            return self._disabled_trace(
+                item_name=item_name,
+                category_names=category_names,
+                selected_card_ids=selected_card_ids,
+                started_at=started_at,
+            )
+
+        if self._config.mode == "agent":
+            return await self._recommend_agent_async(
+                item_name=item_name,
+                categories=categories,
+                category_names=category_names,
+                selected_card_ids=selected_card_ids,
+                started_at=started_at,
+            )
+
+        return await self._recommend_basic_async(
+            item_name=item_name,
+            categories=categories,
+            category_names=category_names,
+            selected_cards=selected_cards,
+            selected_card_ids=selected_card_ids,
+            started_at=started_at,
+        )
+
+    def _finalize_basic_trace(
         self,
         *,
         item_name: str,
-        categories: Sequence[Mapping[str, object]],
         category_names: Mapping[int, str],
-        selected_cards: Sequence[CategoryCard],
         selected_card_ids: tuple[str, ...],
+        retrieved_card_ids: list[str],
+        provider_calls: int,
+        raw_outputs: list[str],
+        suggestion: ProviderSuggestion | None,
+        error_code: RecommendationErrorCode | None,
+        raw_valid: bool,
         started_at: float,
     ) -> RecommendationTrace:
-        prompt = build_basic_prompt(
-            item_name=item_name,
-            categories=categories,
-            selected_cards=selected_cards,
-        )
-        retrieved_card_ids = list(selected_card_ids)
-        provider_calls = 0
-        raw_outputs: list[str] = []
-        error_code: RecommendationErrorCode | None = None
-        suggestion: ProviderSuggestion | None = None
-        raw_valid = False
-
-        provider_calls += 1
-        try:
-            raw = self._invoke_provider(
-                prompt,
-                ProviderSuggestion.model_json_schema(),
-            )
-            if isinstance(raw, str):
-                raw_outputs.append(raw)
-            validated_raw = validate_raw_response_size(raw)
-            suggestion = ProviderSuggestion.model_validate_json(validated_raw)
-            raw_valid = True
-        except TimeoutError:
-            error_code = "timeout"
-        except ProviderUnavailableError:
-            error_code = "unavailable"
-        except (RawResponseTooLargeError, ValidationError, ValueError):
-            error_code = "invalid_output"
-
         if suggestion is not None and error_code is None:
             source: RecommendationSource = (
                 "llm" if self._config.provider == "llm" else "mock"
@@ -248,6 +419,8 @@ class RecommendationService:
                 raw_valid=raw_valid,
                 actions=(),
                 raw_provider_outputs=tuple(raw_outputs),
+                loaded_card_ids=selected_card_ids,
+                raw_valid_steps=(True,),
             )
 
         resolved_error: RecommendationErrorCode = error_code or "invalid_output"
@@ -272,44 +445,139 @@ class RecommendationService:
             raw_valid=False,
             actions=(),
             raw_provider_outputs=tuple(raw_outputs),
+            loaded_card_ids=selected_card_ids,
+            raw_valid_steps=(False,) if provider_calls > 0 else (),
         )
 
-    def _recommend_agent(
+    def _recommend_basic_sync(
         self,
         *,
         item_name: str,
         categories: Sequence[Mapping[str, object]],
         category_names: Mapping[int, str],
+        selected_cards: Sequence[CategoryCard],
         selected_card_ids: tuple[str, ...],
         started_at: float,
     ) -> RecommendationTrace:
-        state = AgentState(item_name=item_name)
-
-        def ask(prompt: str, json_schema: dict[str, Any] | None) -> str:
-            state.provider_calls += 1
-            raw = self._invoke_provider(prompt, json_schema)
-            if isinstance(raw, str):
-                state.raw_outputs.append(raw)
-            return validate_raw_response_size(raw)
-
+        prompt = build_basic_prompt(
+            item_name=item_name,
+            categories=categories,
+            selected_cards=selected_cards,
+        )
+        retrieved_card_ids: list[str] = []
+        provider_calls = 1
+        raw_outputs: list[str] = []
         error_code: RecommendationErrorCode | None = None
         suggestion: ProviderSuggestion | None = None
+        raw_valid = False
 
         try:
-            suggestion = run_agent(
-                item_name=item_name,
-                categories=categories,
-                cards_by_id=self._cards_by_id,
-                ask=ask,
-                state=state,
+            raw = self._invoke_provider_sync(
+                prompt,
+                ProviderSuggestion.model_json_schema(),
+                retrieved_card_ids,
+                selected_card_ids,
             )
+            if isinstance(raw, str):
+                raw_outputs.append(raw)
+            validated_raw = validate_raw_response_size(raw)
+            suggestion = ProviderSuggestion.model_validate_json(validated_raw)
+            raw_valid = True
         except TimeoutError:
             error_code = "timeout"
         except ProviderUnavailableError:
             error_code = "unavailable"
-        except (RawResponseTooLargeError, ValidationError, ValueError):
+        except (
+            ProviderInvalidEnvelopeError,
+            RawResponseTooLargeError,
+            ValidationError,
+            ValueError,
+        ):
             error_code = "invalid_output"
 
+        return self._finalize_basic_trace(
+            item_name=item_name,
+            category_names=category_names,
+            selected_card_ids=selected_card_ids,
+            retrieved_card_ids=retrieved_card_ids,
+            provider_calls=provider_calls,
+            raw_outputs=raw_outputs,
+            suggestion=suggestion,
+            error_code=error_code,
+            raw_valid=raw_valid,
+            started_at=started_at,
+        )
+
+    async def _recommend_basic_async(
+        self,
+        *,
+        item_name: str,
+        categories: Sequence[Mapping[str, object]],
+        category_names: Mapping[int, str],
+        selected_cards: Sequence[CategoryCard],
+        selected_card_ids: tuple[str, ...],
+        started_at: float,
+    ) -> RecommendationTrace:
+        prompt = build_basic_prompt(
+            item_name=item_name,
+            categories=categories,
+            selected_cards=selected_cards,
+        )
+        retrieved_card_ids: list[str] = []
+        provider_calls = 1
+        raw_outputs: list[str] = []
+        error_code: RecommendationErrorCode | None = None
+        suggestion: ProviderSuggestion | None = None
+        raw_valid = False
+
+        try:
+            raw = await self._invoke_provider_async(
+                prompt,
+                ProviderSuggestion.model_json_schema(),
+                retrieved_card_ids,
+                selected_card_ids,
+            )
+            if isinstance(raw, str):
+                raw_outputs.append(raw)
+            validated_raw = validate_raw_response_size(raw)
+            suggestion = ProviderSuggestion.model_validate_json(validated_raw)
+            raw_valid = True
+        except TimeoutError:
+            error_code = "timeout"
+        except ProviderUnavailableError:
+            error_code = "unavailable"
+        except (
+            ProviderInvalidEnvelopeError,
+            RawResponseTooLargeError,
+            ValidationError,
+            ValueError,
+        ):
+            error_code = "invalid_output"
+
+        return self._finalize_basic_trace(
+            item_name=item_name,
+            category_names=category_names,
+            selected_card_ids=selected_card_ids,
+            retrieved_card_ids=retrieved_card_ids,
+            provider_calls=provider_calls,
+            raw_outputs=raw_outputs,
+            suggestion=suggestion,
+            error_code=error_code,
+            raw_valid=raw_valid,
+            started_at=started_at,
+        )
+
+    def _finalize_agent_trace(
+        self,
+        *,
+        item_name: str,
+        category_names: Mapping[int, str],
+        selected_card_ids: tuple[str, ...],
+        state: AgentState,
+        suggestion: ProviderSuggestion | None,
+        error_code: RecommendationErrorCode | None,
+        started_at: float,
+    ) -> RecommendationTrace:
         if suggestion is not None and error_code is None:
             source: RecommendationSource = (
                 "llm" if self._config.provider == "llm" else "mock"
@@ -334,6 +602,8 @@ class RecommendationService:
                 raw_valid=all(state.raw_valid_steps) and bool(state.raw_valid_steps),
                 actions=tuple(state.actions),
                 raw_provider_outputs=tuple(state.raw_outputs),
+                loaded_card_ids=tuple(state.loaded_card_ids),
+                raw_valid_steps=tuple(state.raw_valid_steps),
             )
 
         resolved_error: RecommendationErrorCode = error_code or "invalid_output"
@@ -358,4 +628,130 @@ class RecommendationService:
             raw_valid=False,
             actions=tuple(state.actions),
             raw_provider_outputs=tuple(state.raw_outputs),
+            loaded_card_ids=tuple(state.loaded_card_ids),
+            raw_valid_steps=tuple(state.raw_valid_steps),
+        )
+
+    def _recommend_agent_sync(
+        self,
+        *,
+        item_name: str,
+        categories: Sequence[Mapping[str, object]],
+        category_names: Mapping[int, str],
+        selected_card_ids: tuple[str, ...],
+        started_at: float,
+    ) -> RecommendationTrace:
+        state = AgentState(item_name=item_name)
+
+        def ask(
+            prompt: str,
+            json_schema: dict[str, Any] | None,
+            card_ids_in_prompt: tuple[str, ...],
+        ) -> str:
+            state.provider_calls += 1
+            raw = self._invoke_provider_sync(
+                prompt,
+                json_schema,
+                state.retrieved_card_ids,
+                card_ids_in_prompt,
+            )
+            if isinstance(raw, str):
+                state.raw_outputs.append(raw)
+            return validate_raw_response_size(raw)
+
+        error_code: RecommendationErrorCode | None = None
+        suggestion: ProviderSuggestion | None = None
+
+        try:
+            suggestion = run_agent(
+                item_name=item_name,
+                categories=categories,
+                cards_by_id=self._cards_by_id,
+                ask=ask,
+                state=state,
+            )
+        except TimeoutError:
+            state.raw_valid_steps.append(False)
+            error_code = "timeout"
+        except ProviderUnavailableError:
+            state.raw_valid_steps.append(False)
+            error_code = "unavailable"
+        except (
+            ProviderInvalidEnvelopeError,
+            RawResponseTooLargeError,
+            ValidationError,
+            ValueError,
+        ):
+            error_code = "invalid_output"
+
+        return self._finalize_agent_trace(
+            item_name=item_name,
+            category_names=category_names,
+            selected_card_ids=selected_card_ids,
+            state=state,
+            suggestion=suggestion,
+            error_code=error_code,
+            started_at=started_at,
+        )
+
+    async def _recommend_agent_async(
+        self,
+        *,
+        item_name: str,
+        categories: Sequence[Mapping[str, object]],
+        category_names: Mapping[int, str],
+        selected_card_ids: tuple[str, ...],
+        started_at: float,
+    ) -> RecommendationTrace:
+        state = AgentState(item_name=item_name)
+
+        async def ask(
+            prompt: str,
+            json_schema: dict[str, Any] | None,
+            card_ids_in_prompt: tuple[str, ...],
+        ) -> str:
+            state.provider_calls += 1
+            raw = await self._invoke_provider_async(
+                prompt,
+                json_schema,
+                state.retrieved_card_ids,
+                card_ids_in_prompt,
+            )
+            if isinstance(raw, str):
+                state.raw_outputs.append(raw)
+            return validate_raw_response_size(raw)
+
+        error_code: RecommendationErrorCode | None = None
+        suggestion: ProviderSuggestion | None = None
+
+        try:
+            suggestion = await run_agent_async(
+                item_name=item_name,
+                categories=categories,
+                cards_by_id=self._cards_by_id,
+                ask=ask,
+                state=state,
+            )
+        except TimeoutError:
+            state.raw_valid_steps.append(False)
+            error_code = "timeout"
+        except ProviderUnavailableError:
+            state.raw_valid_steps.append(False)
+            error_code = "unavailable"
+        except (
+            ProviderInvalidEnvelopeError,
+            RawResponseTooLargeError,
+            ValidationError,
+            ValueError,
+        ):
+            error_code = "invalid_output"
+
+        return self._finalize_agent_trace(
+            item_name=item_name,
+            category_names=category_names,
+            selected_card_ids=selected_card_ids,
+            state=state,
+            suggestion=suggestion,
+            error_code=error_code,
+            started_at=started_at,
         )

@@ -1,4 +1,4 @@
-from app.recommendations.agent import AgentState, run_agent
+from app.recommendations.agent import AgentState, run_agent, run_agent_async
 from app.recommendations.cards import format_card_for_prompt, load_category_cards
 from app.recommendations.classifier import (
     DEFAULT_CATEGORY_KEYWORDS,
@@ -10,16 +10,24 @@ from app.recommendations.config import (
     DEFAULT_CARDS_PATH,
     DEFAULT_MAX_PROVIDER_CALLS,
     DEFAULT_TIMEOUT_SECONDS,
+    MAX_EXPERIMENT_PROVIDER_CALLS,
+    MAX_HTTP_ENVELOPE_BYTES,
     MAX_PROVIDER_RESPONSE_BYTES,
+    MAX_TIMEOUT_SECONDS,
     PROMPT_VERSION,
     AlgorithmMode,
     ProviderKind,
     RecommendationConfig,
+    validate_llm_base_url,
+    validate_max_calls,
+    validate_timeout_seconds,
 )
 from app.recommendations.providers import (
+    CallBudget,
     MockLLM,
     OllamaProvider,
     ProviderBudgetExceededError,
+    ProviderInvalidEnvelopeError,
     ProviderUnavailableError,
     TextProvider,
 )
@@ -39,7 +47,10 @@ from app.recommendations.schemas import (
     RecommendationTrace,
     validate_raw_response_size,
 )
-from app.recommendations.service import RecommendationService
+from app.recommendations.service import (
+    RecommendationService,
+    RecommendationSubsystemError,
+)
 
 __all__ = [
     "CARD_IDS",
@@ -48,12 +59,16 @@ __all__ = [
     "DEFAULT_MAX_PROVIDER_CALLS",
     "DEFAULT_TIMEOUT_SECONDS",
     "FIRST_ACTION_ADAPTER",
+    "MAX_EXPERIMENT_PROVIDER_CALLS",
+    "MAX_HTTP_ENVELOPE_BYTES",
     "MAX_PROVIDER_RESPONSE_BYTES",
+    "MAX_TIMEOUT_SECONDS",
     "PROMPT_VERSION",
     "VALID_CARD_IDS",
     "VALID_CATEGORY_IDS",
     "AgentState",
     "AlgorithmMode",
+    "CallBudget",
     "CardRetriever",
     "CategoryCard",
     "CategoryRecommendationRequest",
@@ -62,6 +77,7 @@ __all__ = [
     "MockLLM",
     "OllamaProvider",
     "ProviderBudgetExceededError",
+    "ProviderInvalidEnvelopeError",
     "ProviderKind",
     "ProviderSuggestion",
     "ProviderUnavailableError",
@@ -69,6 +85,7 @@ __all__ = [
     "ReadCardAction",
     "RecommendationConfig",
     "RecommendationService",
+    "RecommendationSubsystemError",
     "RecommendationTrace",
     "RuleBasedClassifier",
     "TextProvider",
@@ -76,6 +93,10 @@ __all__ = [
     "load_category_cards",
     "normalize_text",
     "run_agent",
+    "run_agent_async",
     "tokenize_text",
+    "validate_llm_base_url",
+    "validate_max_calls",
     "validate_raw_response_size",
+    "validate_timeout_seconds",
 ]

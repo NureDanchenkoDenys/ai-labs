@@ -108,7 +108,7 @@ class ProviderSuggestion(BaseModel):
     )
 
     status: RecommendationStatus
-    category_id: StrictInt | None = Field(default=None, ge=1, le=10)
+    category_id: StrictInt | None = Field(ge=1, le=10)
     reason: str = Field(min_length=1, max_length=160)
 
     @field_validator("category_id", mode="before")
@@ -232,3 +232,5 @@ class RecommendationTrace:
     raw_valid: bool | None
     actions: tuple[str, ...]
     raw_provider_outputs: tuple[str, ...]
+    loaded_card_ids: tuple[str, ...] = ()
+    raw_valid_steps: tuple[bool, ...] = ()
