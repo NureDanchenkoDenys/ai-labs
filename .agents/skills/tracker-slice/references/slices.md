@@ -1,6 +1,6 @@
 # Зрізи «Інтелектуальної системи керування списком покупок»
 
-За одним запитом реалізується лише один обмежений зріз (A–E) або його погоджена частина (наприклад, один маршрут).
+За одним запитом реалізується лише один обмежений зріз (A–F) або його погоджена частина (наприклад, один маршрут чи один сценарій тесту).
 Цей файл визначає межі контексту: читай лише зазначені нижче розділи `docs/` та потрібні файли реалізації й тестів обраного зрізу. Розширювати контекст поза переліком дозволено лише за конкретної технічної потреби з коротким поясненням причини.
 Контракти й бізнес-правила тут не дублюються — першоджерелами є `docs/requirements.md`, `docs/api-contract.md`, `docs/architecture.md` і `docs/traceability.csv`.
 
@@ -61,5 +61,20 @@
 - Пов’язані тести: `tests/conftest.py`, цільовий модуль тестів статистики у `tests/` (наприклад, `tests/test_statistics.py`)
 - Сценарії (`docs/traceability.csv`): `test_statistics_counts_positions_per_category`, `test_statistics_empty_list_all_categories`, `test_statistics_after_changes_and_filters`, `test_statistics_missing_list`
 
-## Поза поточним обсягом (ЛР4)
-- `FR-09` (`US-09`: `AC-09-01`–`AC-09-04`, `API-11 POST /recommendations/category`) відкладено до ЛР4 і не реалізується в межах зрізів A–E.
+## F. Рекомендація категорії (`FR-09`, ЛР4)
+- Маршрут API: `API-11 POST /recommendations/category`
+- Вимоги / US / AC: `FR-09` (`US-09`: `AC-09-01`, `AC-09-02`, `AC-09-03`, `AC-09-04`); `NFR-05`, `NFR-07`
+- Дозволені файли коду: `app/recommendations/*`, `app/main.py` (лише підключення маршруту `API-11` і опційної ін’єкції сервісу), `data/category_cards.json`
+- Читати в `docs/`:
+  - `docs/api-contract.md`: «1 Спільні правила», «3 Операція рекомендації категорії ЛР4» (`API-11`)
+  - `docs/requirements.md`: «4.3 Category», «5 Журнал уточнень» (`D-09`, `D-11`–`D-15`), «BR-07», «US-09», «9 План перевірки семантичної категоризації у ЛР4»
+  - `docs/architecture.md`: «2 Компоненти та залежності», «2.1 Агентний режим і межі довіри», «ADR-02», «ADR-03»
+  - `docs/traceability.csv`: рядки `FR-09`
+- Пов’язані тести: `tests/conftest.py`, `tests/test_recommendations_api.py`, `tests/test_recommendations_security.py`, `tests/test_recommendations_agent.py`
+- Ключові перевірки й обмеження:
+  - Строга валідація виходу провайдера (`<= 4096` байт UTF-8 до парсингу JSON; `extra="forbid"`, `strict=True`; строгий `int` 1..10 без `bool`/`float`/`str`; узгодженість `status` і `category_id`; `reason` 1..160).
+  - Контрольований fallback (`HTTP 200`, `source="rule_based"`, `fallback_used=true`, `error_code` із `{timeout, invalid_output, unavailable, disabled}`) без автоповторів.
+  - Правильно оформлена, але змістовно хибна рекомендація (`MockLLM`) проходить схему з `needs_review=true`, а БД залишається незмінною.
+  - Сценарії prompt injection `A1–A4` і перевірка відсутності витоку синтетичного секрету.
+  - Агентний режим: максимум 1 читання картки (`C-01`–`C-10`) і 2 виклики провайдера (`finish` або `lookup_card` → `finish`), заборонені/повторні дії дають `invalid_output` + fallback.
+  - Жодна операція зрізу F не змінює таблиці БД і не порушує зрізи A–E.
