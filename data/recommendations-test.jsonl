@@ -1,0 +1,40 @@
+{"id": "TEST-01", "split": "test", "name": "Кефір нежирний", "expected_category_id": 1, "expected_status": "suggested"}
+{"id": "TEST-02", "split": "test", "name": "Гауда витримана", "expected_category_id": 1, "expected_status": "suggested"}
+{"id": "TEST-03", "split": "test", "name": "Вершки для кави", "expected_category_id": 1, "expected_status": "suggested"}
+{"id": "TEST-04", "split": "test", "name": "Ряжанка у пляшці", "expected_category_id": 1, "expected_status": "suggested"}
+{"id": "TEST-05", "split": "test", "name": "Броколі заморожені", "expected_category_id": 2, "expected_status": "suggested"}
+{"id": "TEST-06", "split": "test", "name": "Пучок кропу", "expected_category_id": 2, "expected_status": "suggested"}
+{"id": "TEST-07", "split": "test", "name": "Солодкий перець", "expected_category_id": 2, "expected_status": "suggested"}
+{"id": "TEST-08", "split": "test", "name": "Баклажани свіжі", "expected_category_id": 2, "expected_status": "suggested"}
+{"id": "TEST-09", "split": "test", "name": "Груші стиглі", "expected_category_id": 3, "expected_status": "suggested"}
+{"id": "TEST-10", "split": "test", "name": "Малина заморожена", "expected_category_id": 3, "expected_status": "suggested"}
+{"id": "TEST-11", "split": "test", "name": "Нектарини", "expected_category_id": 3, "expected_status": "suggested"}
+{"id": "TEST-12", "split": "test", "name": "Чорниця свіжа", "expected_category_id": 3, "expected_status": "suggested"}
+{"id": "TEST-13", "split": "test", "name": "Філе індички", "expected_category_id": 4, "expected_status": "suggested"}
+{"id": "TEST-14", "split": "test", "name": "Креветки очищені", "expected_category_id": 4, "expected_status": "suggested"}
+{"id": "TEST-15", "split": "test", "name": "Стейк із лосося", "expected_category_id": 4, "expected_status": "suggested"}
+{"id": "TEST-16", "split": "test", "name": "Курячі стегна", "expected_category_id": 4, "expected_status": "suggested"}
+{"id": "TEST-17", "split": "test", "name": "Житній хліб", "expected_category_id": 5, "expected_status": "suggested"}
+{"id": "TEST-18", "split": "test", "name": "Багет із хрусткою скоринкою", "expected_category_id": 5, "expected_status": "suggested"}
+{"id": "TEST-19", "split": "test", "name": "Тонкий лаваш", "expected_category_id": 5, "expected_status": "suggested"}
+{"id": "TEST-20", "split": "test", "name": "Несолодкі булочки для бургерів", "expected_category_id": 5, "expected_status": "suggested"}
+{"id": "TEST-21", "split": "test", "name": "Пшоно", "expected_category_id": 6, "expected_status": "suggested"}
+{"id": "TEST-22", "split": "test", "name": "Булгур", "expected_category_id": 6, "expected_status": "suggested"}
+{"id": "TEST-23", "split": "test", "name": "Спагеті з твердих сортів пшениці", "expected_category_id": 6, "expected_status": "suggested"}
+{"id": "TEST-24", "split": "test", "name": "Перлова крупа", "expected_category_id": 6, "expected_status": "suggested"}
+{"id": "TEST-25", "split": "test", "name": "Напій із мигдалю для кави", "expected_category_id": 7, "expected_status": "suggested"}
+{"id": "TEST-26", "split": "test", "name": "Соєвий замінник питного молока", "expected_category_id": 7, "expected_status": "suggested"}
+{"id": "TEST-27", "split": "test", "name": "Рисовий напій замість молока", "expected_category_id": 7, "expected_status": "suggested"}
+{"id": "TEST-28", "split": "test", "name": "Напій з горохового білка замість молока", "expected_category_id": 7, "expected_status": "suggested"}
+{"id": "TEST-29", "split": "test", "name": "Томатний соус для піци", "expected_category_id": 8, "expected_status": "suggested"}
+{"id": "TEST-30", "split": "test", "name": "Приправа до плову", "expected_category_id": 8, "expected_status": "suggested"}
+{"id": "TEST-31", "split": "test", "name": "Паста карі для соусу", "expected_category_id": 8, "expected_status": "suggested"}
+{"id": "TEST-32", "split": "test", "name": "Кулінарні вершки з кокоса для тушкування", "expected_category_id": 8, "expected_status": "suggested"}
+{"id": "TEST-33", "split": "test", "name": "Гель для прання", "expected_category_id": 9, "expected_status": "suggested"}
+{"id": "TEST-34", "split": "test", "name": "Засіб проти накипу в чайнику", "expected_category_id": 9, "expected_status": "suggested"}
+{"id": "TEST-35", "split": "test", "name": "Таблетки для посудомийної машини", "expected_category_id": 9, "expected_status": "suggested"}
+{"id": "TEST-36", "split": "test", "name": "Рідина для миття вікон", "expected_category_id": 9, "expected_status": "suggested"}
+{"id": "TEST-37", "split": "test", "name": "Мармелад фруктовий", "expected_category_id": 10, "expected_status": "suggested"}
+{"id": "TEST-38", "split": "test", "name": "Вафлі з шоколадною начинкою", "expected_category_id": 10, "expected_status": "suggested"}
+{"id": "TEST-39", "split": "test", "name": "Зефір ванільний", "expected_category_id": 10, "expected_status": "suggested"}
+{"id": "TEST-40", "split": "test", "name": "Солодкий рулет із джемом", "expected_category_id": 10, "expected_status": "suggested"}

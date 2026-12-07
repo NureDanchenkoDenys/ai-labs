@@ -1,0 +1,5 @@
+{"id": "AMB-01", "split": "ambiguous", "name": "Крем", "expected_category_id": null, "expected_status": "needs_clarification"}
+{"id": "AMB-02", "split": "ambiguous", "name": "Кокосове молоко", "expected_category_id": null, "expected_status": "needs_clarification"}
+{"id": "AMB-03", "split": "ambiguous", "name": "Порошок", "expected_category_id": null, "expected_status": "needs_clarification"}
+{"id": "AMB-04", "split": "ambiguous", "name": "Суміш", "expected_category_id": null, "expected_status": "needs_clarification"}
+{"id": "AMB-05", "split": "ambiguous", "name": "Щось до сніданку", "expected_category_id": null, "expected_status": "needs_clarification"}
